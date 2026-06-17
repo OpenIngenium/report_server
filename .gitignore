@@ -70,3 +70,6 @@ tests/execution.pdf
 tests/procedure.pdf
 server/services/pdf/*.pdf
 server/services/pdf/output
+
+server/output/*.pdf
+server/output/*.html
