@@ -84,7 +84,7 @@
     <p>
     NOTE: Paper copy of this procedure may not be current and should not be relied on for official information.
     The current version is in PBAT at the following URL: 
-    <a href="https://ingenium-open.com">https://ingenium-open.com</a><!-- TO REPLACE: Update with your organization's URL -->
+    <a href="https://pbat.jpl.nasa.gov">https://pbat.jpl.nasa.gov</a>
     </p>   
         
     {{/PROCEDURE}}
@@ -226,7 +226,7 @@
     <p>
     NOTE: Paper copy of this AS RUN may not be current and should not be relied on for official information.
     The current version is in PBAT at the following URL: 
-    <a href="https://ingenium-open.com">https://ingenium-open.com</a><!-- TO REPLACE: Update with your organization's URL -->
+    <a href="https://pbat.jpl.nasa.gov">https://pbat.jpl.nasa.gov</a>
     </p>  
     
     {{/EXECUTION}}
@@ -322,7 +322,12 @@
     {{/prev_run}}    
     {{#is_step_like}}
     <span class="ing-step-deco">
+    {{#props.script_display_name}}
+    <span class="ing-step-type">{{props.script_display_name}}</span>
+    {{/props.script_display_name}}
+    {{^props.script_display_name}}
     <span class="ing-step-type">{{type_name}}</span>
+    {{/props.script_display_name}}
     {{#PROCEDURE}}
     <span class="ing-step-signoff">&nbsp;</span>
     {{/PROCEDURE}}
@@ -1054,7 +1059,9 @@
       <span class="inline-label">Timeout:</span>
       <span>{{props.timeout}}</span>                              
       </div>
-      
+
+      {{! ---- OLD LAYOUT (no advanced layout defined) ---- }}
+      {{#props.is_old_layout}}
       {{#props.inputs.length}}
       <div class="ing-label">Inputs:</div>
       <table class="ing-table ing-striped" style="word-break: break-all;">
@@ -1156,7 +1163,338 @@
       </tr>
       {{/props.output_array.rows}}
       </table>
-      {{/props.output_array.outputs.length}}      
+      {{/props.output_array.outputs.length}}
+      {{/props.is_old_layout}}
+      {{! ---- ADVANCED LAYOUT ---- }}
+      {{#props.is_advanced_layout}}
+      {{#props.advanced_layout_items}}
+
+      {{#is_single_entry}}
+      <div style="margin-top: 10px;">
+        {{#has_header}}
+        <div class="adv-section adv-header-section">
+          {{#header_rows}}
+          {{#is_empty}}
+          <div class="adv-row" style="height: 15px;"></div>
+          {{/is_empty}}
+          {{^is_empty}}
+          <div class="adv-row">
+            {{#fields}}
+            <div style="{{{cell_style}}}">
+              {{#has_label_top}}
+              <div style="{{{label_style}}}">{{label_content}}</div>
+              {{/has_label_top}}
+              {{#has_label_left}}
+              <span style="{{{label_style}}}">{{label_content}}</span>
+              {{/has_label_left}}
+              {{#is_field}}<span>{{field_value}}</span>{{/is_field}}
+              {{#is_image}}{{#image_url}}<img src="{{image_url}}" style="max-width: 100%; height: auto;" />{{/image_url}}{{/is_image}}
+              {{#is_series}}{{#has_series_data}}<div data-series-chart data-series-name="{{series_name}}" id="{{chart_id}}" style="width: 100%; height: 300px;"></div><script type="application/json" data-for="{{chart_id}}">{{{series_data}}}</script>{{/has_series_data}}{{^has_series_data}}{{#series_url}}<img src="{{series_url}}" style="max-width: 100%; height: auto;" />{{/series_url}}{{/has_series_data}}{{/is_series}}
+              {{#is_file}}<a href="{{file_url}}">{{file_url}}</a>{{/is_file}}
+              {{#is_display}}<span>{{{rendered_html}}}</span>{{/is_display}}
+              {{#is_display_with_mouseover}}
+              <span>{{{rendered_html}}}</span>
+              {{/is_display_with_mouseover}}
+              {{#is_icon_info}}<span class="adv-icon-info">[i]</span>{{/is_icon_info}}
+              {{#is_icon_status}}<span class="adv-icon-status">[Status]</span>{{/is_icon_status}}
+              {{#has_label_right}}
+              <span style="{{{label_style}}}">{{label_content}}</span>
+              {{/has_label_right}}
+              {{#has_label_bottom}}
+              <div style="{{{label_style}}}">{{label_content}}</div>
+              {{/has_label_bottom}}
+            </div>
+            {{/fields}}
+          </div>
+          {{/is_empty}}
+          {{/header_rows}}
+        </div>
+        {{/has_header}}
+
+        {{#has_content}}
+        <div class="adv-section adv-content-section">
+          {{#content_rows}}
+          {{#is_empty}}
+          <div class="adv-row" style="height: 15px;"></div>
+          {{/is_empty}}
+          {{^is_empty}}
+          <div class="adv-row">
+            {{#fields}}
+            <div style="{{{cell_style}}}">
+              {{#has_label_top}}
+              <div style="{{{label_style}}}">{{label_content}}</div>
+              {{/has_label_top}}
+              {{#has_label_left}}
+              <span style="{{{label_style}}}">{{label_content}}</span>
+              {{/has_label_left}}
+              {{#is_field}}<span>{{field_value}}</span>{{/is_field}}
+              {{#is_image}}{{#image_url}}<img src="{{image_url}}" style="max-width: 100%; height: auto;" />{{/image_url}}{{/is_image}}
+              {{#is_series}}{{#has_series_data}}<div data-series-chart data-series-name="{{series_name}}" id="{{chart_id}}" style="width: 100%; height: 300px;"></div><script type="application/json" data-for="{{chart_id}}">{{{series_data}}}</script>{{/has_series_data}}{{^has_series_data}}{{#series_url}}<img src="{{series_url}}" style="max-width: 100%; height: auto;" />{{/series_url}}{{/has_series_data}}{{/is_series}}
+              {{#is_file}}<a href="{{file_url}}">{{file_url}}</a>{{/is_file}}
+              {{#is_display}}<span>{{{rendered_html}}}</span>{{/is_display}}
+              {{#is_display_with_mouseover}}
+              <span>{{{rendered_html}}}</span>
+              {{/is_display_with_mouseover}}
+              {{#is_icon_info}}<span class="adv-icon-info">[i]</span>{{/is_icon_info}}
+              {{#is_icon_status}}<span class="adv-icon-status">[Status]</span>{{/is_icon_status}}
+              {{#has_label_right}}
+              <span style="{{{label_style}}}">{{label_content}}</span>
+              {{/has_label_right}}
+              {{#has_label_bottom}}
+              <div style="{{{label_style}}}">{{label_content}}</div>
+              {{/has_label_bottom}}
+            </div>
+            {{/fields}}
+          </div>
+          {{/is_empty}}
+          {{/content_rows}}
+        </div>
+        {{/has_content}}
+
+        {{#has_results}}
+        <div class="adv-section adv-results-section">
+          {{#result_segments}}
+          {{#is_table}}
+          <div style="width: 100%; margin-bottom: 10px;">
+            {{#has_label_top}}
+            <div style="{{{label_style}}}">{{label_content}}</div>
+            {{/has_label_top}}
+            <table class="ing-table ing-striped" style="margin-bottom: 15px; word-break: break-all; width: 100%;">
+              <thead>
+                <tr>
+                  {{#columns}}
+                  <th style="{{{width_style}}}">{{column_label}}</th>
+                  {{/columns}}
+                </tr>
+              </thead>
+              <tbody>
+                {{#table_rows}}
+                <tr>
+                  {{#cells}}
+                  <td>{{value}}</td>
+                  {{/cells}}
+                </tr>
+                {{/table_rows}}
+              </tbody>
+            </table>
+            {{#has_label_bottom}}
+            <div style="{{{label_style}}}">{{label_content}}</div>
+            {{/has_label_bottom}}
+          </div>
+          {{/is_table}}
+          {{#is_non_table}}
+          <div>
+            {{#rows}}
+            {{#is_empty}}
+            <div class="adv-row" style="height: 15px;"></div>
+            {{/is_empty}}
+            {{^is_empty}}
+            <div class="adv-row">
+              {{#fields}}
+              <div style="{{{cell_style}}}">
+                {{#has_label_top}}
+                <div style="{{{label_style}}}">{{label_content}}</div>
+                {{/has_label_top}}
+                {{#has_label_left}}
+                <span style="{{{label_style}}}">{{label_content}}</span>
+                {{/has_label_left}}
+                {{#is_field}}<span>{{field_value}}</span>{{/is_field}}
+                {{#is_image}}{{#image_url}}<img src="{{image_url}}" style="max-width: 100%; height: auto;" />{{/image_url}}{{/is_image}}
+                {{#is_series}}{{#has_series_data}}<div data-series-chart data-series-name="{{series_name}}" id="{{chart_id}}" style="width: 100%; height: 300px;"></div><script type="application/json" data-for="{{chart_id}}">{{{series_data}}}</script>{{/has_series_data}}{{^has_series_data}}{{#series_url}}<img src="{{series_url}}" style="max-width: 100%; height: auto;" />{{/series_url}}{{/has_series_data}}{{/is_series}}
+                {{#is_file}}<a href="{{file_url}}">{{file_url}}</a>{{/is_file}}
+                {{#is_display}}<span>{{{rendered_html}}}</span>{{/is_display}}
+                {{#is_display_with_mouseover}}
+                <span>{{{rendered_html}}}</span>
+                {{/is_display_with_mouseover}}
+                {{#is_icon_info}}<span class="adv-icon-info">[i]</span>{{/is_icon_info}}
+                {{#is_icon_status}}<span class="adv-icon-status">[Status]</span>{{/is_icon_status}}
+                {{#has_label_right}}
+                <span style="{{{label_style}}}">{{label_content}}</span>
+                {{/has_label_right}}
+                {{#has_label_bottom}}
+                <div style="{{{label_style}}}">{{label_content}}</div>
+                {{/has_label_bottom}}
+              </div>
+              {{/fields}}
+            </div>
+            {{/is_empty}}
+            {{/rows}}
+          </div>
+          {{/is_non_table}}
+          {{/result_segments}}
+        </div>
+        {{/has_results}}
+      </div>
+      {{/is_single_entry}}
+
+      {{/props.advanced_layout_items}}
+
+      {{! -- Advanced layout entries -- }}
+      {{#props.entries.length}}
+      {{#props.entries}}
+      {{#has_advanced_entry_layout}}
+      {{#advanced_entry_layout_items}}
+      <div class="adv-entry" style="margin-top: 5px; padding: 5px 0; border-bottom: 1px dotted #ccc;">
+        {{#has_header}}
+        <div class="adv-section adv-header-section">
+          {{#header_rows}}
+          {{#is_empty}}
+          <div class="adv-row" style="height: 15px;"></div>
+          {{/is_empty}}
+          {{^is_empty}}
+          <div class="adv-row">
+            {{#fields}}
+            <div style="{{{cell_style}}}">
+              {{#has_label_top}}
+              <div style="{{{label_style}}}">{{label_content}}</div>
+              {{/has_label_top}}
+              {{#has_label_left}}
+              <span style="{{{label_style}}}">{{label_content}}</span>
+              {{/has_label_left}}
+              {{#is_field}}<span>{{field_value}}</span>{{/is_field}}
+              {{#is_image}}{{#image_url}}<img src="{{image_url}}" style="max-width: 100%; height: auto;" />{{/image_url}}{{/is_image}}
+              {{#is_series}}{{#has_series_data}}<div data-series-chart data-series-name="{{series_name}}" id="{{chart_id}}" style="width: 100%; height: 300px;"></div><script type="application/json" data-for="{{chart_id}}">{{{series_data}}}</script>{{/has_series_data}}{{^has_series_data}}{{#series_url}}<img src="{{series_url}}" style="max-width: 100%; height: auto;" />{{/series_url}}{{/has_series_data}}{{/is_series}}
+              {{#is_file}}<a href="{{file_url}}">{{file_url}}</a>{{/is_file}}
+              {{#is_display}}<span>{{{rendered_html}}}</span>{{/is_display}}
+              {{#is_display_with_mouseover}}
+              <span>{{{rendered_html}}}</span>
+              {{/is_display_with_mouseover}}
+              {{#is_icon_info}}<span class="adv-icon-info">[i]</span>{{/is_icon_info}}
+              {{#is_icon_status}}<span class="adv-icon-status">[Status]</span>{{/is_icon_status}}
+              {{#has_label_right}}
+              <span style="{{{label_style}}}">{{label_content}}</span>
+              {{/has_label_right}}
+              {{#has_label_bottom}}
+              <div style="{{{label_style}}}">{{label_content}}</div>
+              {{/has_label_bottom}}
+            </div>
+            {{/fields}}
+          </div>
+          {{/is_empty}}
+          {{/header_rows}}
+        </div>
+        {{/has_header}}
+
+        {{#has_content}}
+        <div class="adv-section adv-content-section">
+          {{#content_rows}}
+          {{#is_empty}}
+          <div class="adv-row" style="height: 15px;"></div>
+          {{/is_empty}}
+          {{^is_empty}}
+          <div class="adv-row">
+            {{#fields}}
+            <div style="{{{cell_style}}}">
+              {{#has_label_top}}
+              <div style="{{{label_style}}}">{{label_content}}</div>
+              {{/has_label_top}}
+              {{#has_label_left}}
+              <span style="{{{label_style}}}">{{label_content}}</span>
+              {{/has_label_left}}
+              {{#is_field}}<span>{{field_value}}</span>{{/is_field}}
+              {{#is_image}}{{#image_url}}<img src="{{image_url}}" style="max-width: 100%; height: auto;" />{{/image_url}}{{/is_image}}
+              {{#is_series}}{{#has_series_data}}<div data-series-chart data-series-name="{{series_name}}" id="{{chart_id}}" style="width: 100%; height: 300px;"></div><script type="application/json" data-for="{{chart_id}}">{{{series_data}}}</script>{{/has_series_data}}{{^has_series_data}}{{#series_url}}<img src="{{series_url}}" style="max-width: 100%; height: auto;" />{{/series_url}}{{/has_series_data}}{{/is_series}}
+              {{#is_file}}<a href="{{file_url}}">{{file_url}}</a>{{/is_file}}
+              {{#is_display}}<span>{{{rendered_html}}}</span>{{/is_display}}
+              {{#is_display_with_mouseover}}
+              <span>{{{rendered_html}}}</span>
+              {{/is_display_with_mouseover}}
+              {{#is_icon_info}}<span class="adv-icon-info">[i]</span>{{/is_icon_info}}
+              {{#is_icon_status}}<span class="adv-icon-status">[Status]</span>{{/is_icon_status}}
+              {{#has_label_right}}
+              <span style="{{{label_style}}}">{{label_content}}</span>
+              {{/has_label_right}}
+              {{#has_label_bottom}}
+              <div style="{{{label_style}}}">{{label_content}}</div>
+              {{/has_label_bottom}}
+            </div>
+            {{/fields}}
+          </div>
+          {{/is_empty}}
+          {{/content_rows}}
+        </div>
+        {{/has_content}}
+
+        {{#has_results}}
+        <div class="adv-section adv-results-section">
+          {{#result_segments}}
+          {{#is_table}}
+          <div style="width: 100%; margin-bottom: 10px;">
+            {{#has_label_top}}
+            <div style="{{{label_style}}}">{{label_content}}</div>
+            {{/has_label_top}}
+            <table class="ing-table ing-striped" style="margin-bottom: 15px; word-break: break-all; width: 100%;">
+              <thead>
+                <tr>
+                  {{#columns}}
+                  <th style="{{{width_style}}}">{{column_label}}</th>
+                  {{/columns}}
+                </tr>
+              </thead>
+              <tbody>
+                {{#table_rows}}
+                <tr>
+                  {{#cells}}
+                  <td>{{value}}</td>
+                  {{/cells}}
+                </tr>
+                {{/table_rows}}
+              </tbody>
+            </table>
+            {{#has_label_bottom}}
+            <div style="{{{label_style}}}">{{label_content}}</div>
+            {{/has_label_bottom}}
+          </div>
+          {{/is_table}}
+          {{#is_non_table}}
+          <div>
+            {{#rows}}
+            {{#is_empty}}
+            <div class="adv-row" style="height: 15px;"></div>
+            {{/is_empty}}
+            {{^is_empty}}
+            <div class="adv-row">
+              {{#fields}}
+              <div style="{{{cell_style}}}">
+                {{#has_label_top}}
+                <div style="{{{label_style}}}">{{label_content}}</div>
+                {{/has_label_top}}
+                {{#has_label_left}}
+                <span style="{{{label_style}}}">{{label_content}}</span>
+                {{/has_label_left}}
+                {{#is_field}}<span>{{field_value}}</span>{{/is_field}}
+                {{#is_image}}{{#image_url}}<img src="{{image_url}}" style="max-width: 100%; height: auto;" />{{/image_url}}{{/is_image}}
+                {{#is_series}}{{#has_series_data}}<div data-series-chart data-series-name="{{series_name}}" id="{{chart_id}}" style="width: 100%; height: 300px;"></div><script type="application/json" data-for="{{chart_id}}">{{{series_data}}}</script>{{/has_series_data}}{{^has_series_data}}{{#series_url}}<img src="{{series_url}}" style="max-width: 100%; height: auto;" />{{/series_url}}{{/has_series_data}}{{/is_series}}
+                {{#is_file}}<a href="{{file_url}}">{{file_url}}</a>{{/is_file}}
+                {{#is_display}}<span>{{{rendered_html}}}</span>{{/is_display}}
+                {{#is_display_with_mouseover}}
+                <span>{{{rendered_html}}}</span>
+                {{/is_display_with_mouseover}}
+                {{#is_icon_info}}<span class="adv-icon-info">[i]</span>{{/is_icon_info}}
+                {{#is_icon_status}}<span class="adv-icon-status">[Status]</span>{{/is_icon_status}}
+                {{#has_label_right}}
+                <span style="{{{label_style}}}">{{label_content}}</span>
+                {{/has_label_right}}
+                {{#has_label_bottom}}
+                <div style="{{{label_style}}}">{{label_content}}</div>
+                {{/has_label_bottom}}
+              </div>
+              {{/fields}}
+            </div>
+            {{/is_empty}}
+            {{/rows}}
+          </div>
+          {{/is_non_table}}
+          {{/result_segments}}
+        </div>
+        {{/has_results}}
+      </div>
+      {{/advanced_entry_layout_items}}
+      {{/has_advanced_entry_layout}}
+      {{/props.entries}}
+      {{/props.entries.length}}
+
+      {{/props.is_advanced_layout}}
 
     </div> 
     {{/CUSTOM_SCRIPT}}      

@@ -21,16 +21,12 @@ class PdfTest(unittest.TestCase):
 
         res = requests.get(url, headers=shared_dict['headers'])
 
-        if res.status_code != 200:
+        if res.status_code != 202:
             logger.debug('res.status_code: %s', res.status_code)
             logger.debug('res.text: %s', res.text)
-            self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.status_code, 202)
         logger.debug('res.headers: %s', res.headers)
-        zname = "procedure.pdf"
-        zfile = open(zname, 'wb')
-        zfile.write(res.content)
-        zfile.close()
-        
+
     def test_execution_pdf(self):
         url = '{0}/pdf/executions/{1}'.format(shared_dict['host'], 'europa-ingenium-11118')
 
@@ -38,15 +34,11 @@ class PdfTest(unittest.TestCase):
 
         res = requests.get(url, headers=shared_dict['headers'])
 
-        if res.status_code != 200:
+        if res.status_code != 202:
             logger.debug('res.status_code: %s', res.status_code)
             logger.debug('res.text: %s', res.text)
-            self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.status_code, 202)
         logger.debug('res.headers: %s', res.headers)
-        zname = "execution.pdf"
-        zfile = open(zname, 'wb')
-        zfile.write(res.content)
-        zfile.close()        
         
         
             

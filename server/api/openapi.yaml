@@ -48,13 +48,19 @@ paths:
           type: boolean
         style: form
       responses:
-        "200":
+        "202":
+          description: "Request was accepted"
           content:
-            application/pdf:
+            application/json:
               schema:
-                format: binary
-                type: string
-          description: pdf copy of procedure
+                type: object
+                properties:
+                  report_id:
+                    description: Unique ID of the report
+                    type: string
+                  message:
+                    description: Any status message
+                    type: string
         default:
           content:
             application/json:
@@ -64,7 +70,7 @@ paths:
       security:
       - bearerAuth:
         - basic
-      summary: Download procedure in PDF format
+      summary: Request generation of procedure PDF report (sent via email)
       tags:
       - PDF
       x-openapi-router-controller: PDFController
@@ -124,13 +130,19 @@ paths:
           type: boolean
         style: form
       responses:
-        "200":
+        "202":
+          description: "Request was accepted"
           content:
-            application/pdf:
+            application/json:
               schema:
-                format: binary
-                type: string
-          description: pdf copy of as run
+                type: object
+                properties:
+                  report_id:
+                    description: Unique ID of the report
+                    type: string
+                  message:
+                    description: Any status message
+                    type: string
         default:
           content:
             application/json:
@@ -140,7 +152,7 @@ paths:
       security:
       - bearerAuth:
         - basic
-      summary: Download As Run in PDF format
+      summary: Request generation of As Run PDF report (sent via email)
       tags:
       - PDF
       x-openapi-router-controller: PDFController
@@ -352,6 +364,101 @@ paths:
       - DifferenceReport
       x-openapi-router-controller: DifferenceReportController
       x-openapi-router-service: DifferenceReportService
+
+  /report_queue:
+    get:
+      operationId: list_jobs
+      responses:
+        "200":
+          description: "Jobs currently waiting or running in the shared report queue"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  jobs:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          description: Job id (use for DELETE /report_queue/{job_id})
+                        state:
+                          type: string
+                          description: waiting or active
+                        report_type:
+                          type: string
+                          description: PROCEDURE, EXECUTION, or DIFF
+                        user:
+                          type: string
+                          description: Username that submitted the job
+                        subject:
+                          type: string
+                          description: Short human-readable description of what is being generated
+                        submitted_at:
+                          type: integer
+                          description: Epoch ms when the job was submitted
+                        started_at:
+                          type: integer
+                          nullable: true
+                          description: Epoch ms when the worker started processing (null while waiting)
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Error
+      security:
+      - bearerAuth:
+        - basic
+      summary: List waiting and running jobs in the shared report queue
+      tags:
+      - ReportQueue
+      x-openapi-router-controller: ReportQueueController
+      x-openapi-router-service: ReportQueueService
+
+  /report_queue/{job_id}:
+    delete:
+      operationId: kill_job
+      parameters:
+        - name: job_id
+          in: path
+          description: The id of the job to abort
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "Job was aborted/removed"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    description: Id of the job that was aborted
+                  prior_state:
+                    type: string
+                    description: State the job was in before abort (waiting, active, delayed, completed, failed, paused)
+                  message:
+                    type: string
+                    description: Status message
+        default:
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Error
+      security:
+      - bearerAuth:
+        - basic
+      summary: Abort a job (waiting or currently executing) in the shared report queue
+      tags:
+      - ReportQueue
+      x-openapi-router-controller: ReportQueueController
+      x-openapi-router-service: ReportQueueService
 
   /search_report:
     post:

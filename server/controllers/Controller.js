@@ -11,11 +11,7 @@ class Controller {
     response.status(payload.code || 200);
     const responsePayload = payload.payload !== undefined ? payload.payload : payload;
     if (responsePayload instanceof Object) {
-      if (responsePayload.hasOwnProperty('_pdf_buffer')) {
-        response.status(200)
-        .set({'Content-Type': 'application/pdf', 'Content-Length': responsePayload._pdf_buffer.length})
-        .send(responsePayload._pdf_buffer);
-      } else if (responsePayload.hasOwnProperty('_excel_buffer')){
+      if (responsePayload.hasOwnProperty('_excel_buffer')){
         response.status(200)
         .set({'Content-Type': "application/vnd.openxmlformats-officedocument.spreedsheetml.sheet"})
         .set({'Content-Disposition': `attachment; filename=${responsePayload.fileName}`})

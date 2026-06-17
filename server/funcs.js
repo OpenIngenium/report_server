@@ -9,7 +9,6 @@ let transport = nodemailer.createTransport({
     rejectUnauthorized: false
   }
 });
-const process_diff = require('./services/diff_report/process_diff');
 
 function parse_token(key) {
   let token = '';
@@ -34,8 +33,8 @@ module.exports.parse_username = function parse_username(authorization_header) {
 
 module.exports.send_email = async function send_email(to_username, subject, html_body) {
   const message = {
-    from: 'Ingenium Report Service <do_not_reply@ingenium-open.com>', // Configure with your organization's email domain
-    to: `${to_username}@ingenium-open.com`,         // Configure with your organization's email domain
+    from: 'Ingenium Report Service <do_not_reply@jpl.nasa.gov>', // Sender address
+    to: `${to_username}@jpl.nasa.gov`,         // List of recipients
     subject: subject, // Subject line
     html: html_body // html body
   };
@@ -45,6 +44,31 @@ module.exports.send_email = async function send_email(to_username, subject, html
     log.info(info);
   } catch (err) {
     log.error(err);
+  }
+}
+
+/**
+ * Detect whether a bullmq job was aborted by the user (DELETE /report_queue/:id)
+ * while the worker was still processing it.
+ *
+ * kill_job calls job.moveToFailed + job.remove, which means by the time the
+ * worker's own catch block runs, the job is either:
+ *   - state === 'failed'  (moveToFailed succeeded, remove failed/skipped)
+ *   - state === 'unknown' (job has been removed from Redis)
+ * For a natural failure inside the processor, the state is still 'active'
+ * because bullmq won't call moveToFailed until the processor function returns.
+ *
+ * Returns true if we believe the user aborted, false otherwise. Always resolves;
+ * never throws.
+ */
+module.exports.was_aborted = async function was_aborted(job) {
+  if (!job || typeof job.getState !== 'function') return false;
+  try {
+    const state = await job.getState();
+    return state === 'failed' || state === 'unknown';
+  } catch (e) {
+    // If getState itself throws, the job is almost certainly gone -> aborted.
+    return true;
   }
 }
 

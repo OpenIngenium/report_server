@@ -1,9 +1,8 @@
 /* eslint-disable no-unused-vars */
-const path = require('path');
-const config = require('../config');
-const log = require('../logger');
 const Service = require('./Service');
-const proc_export = require('./pdf/proc_export');
+const log = require('../logger');
+const funcs = require('../funcs');
+const { report_queue } = require('./queue/report_queue');
 
 class PDFService {
 
@@ -18,31 +17,55 @@ class PDFService {
    * all_steps Boolean include all steps regardless of associated comments. default is true. (optional)
    * returns File
    **/
-  static pdf_execution_get({ execution_id, toc_level, comment, activity_report_comment, data_review_comment, all_steps, authorization_header }) {
-    return new Promise(
-      async (resolve) => {
-        try {          
-          const options = {
-            toc_level: toc_level,
-            comment: comment ? true : false,
-            activity_report_comment: activity_report_comment ? true : false,
-            data_review_comment: data_review_comment ? true : false,
-            all_steps: all_steps ? true : false
-          };
-          log.debug(`pdf_execution_get options: ${options}`);
-          const pdf_buffer = await proc_export.execution_pdf(config.ING_SERVER, config.CORE_API_URL, 
-            execution_id, options, authorization_header);
-          resolve(Service.successResponse({'_pdf_buffer': pdf_buffer}));
-        } catch (e) {
-          log.error('pdf_execution_get error', e);
-          resolve(Service.rejectResponse(
-            `Failed to generate PDF for execution: ${execution_id}`,
-            e,
-            400
-          ));
-        }
-      },
-    );
+  static async pdf_execution_get({ execution_id, toc_level, comment, activity_report_comment, data_review_comment, all_steps, authorization_header }) {
+    let user_name = '';
+    try {
+      user_name = funcs.parse_username(authorization_header);
+    } catch (err) {
+      log.warning(`failed to get user_name. err: ${err}`);
+    }
+    try {
+      const options = {
+        toc_level: toc_level,
+        comment: comment ? true : false,
+        activity_report_comment: activity_report_comment ? true : false,
+        data_review_comment: data_review_comment ? true : false,
+        all_steps: all_steps ? true : false
+      };
+      log.debug(`pdf_execution_get options: ${JSON.stringify(options)}`);
+
+      const job_counts = await report_queue.getJobCounts('completed', 'failed', 'active', 'delayed', 'paused', 'repeat');
+      log.info(`pdf job_counts: ${JSON.stringify(job_counts)}`);
+
+      const active_count = await report_queue.getActiveCount();
+      log.info(`pdf active_count: ${active_count}`);
+
+      const waiting_count = await report_queue.getWaitingCount();
+      log.info(`pdf waiting_count: ${waiting_count}`);
+
+      const job = await report_queue.add('pdf_report',
+        {
+          report_type: 'EXECUTION',
+          execution_id,
+          options,
+          active_count,
+          waiting_count,
+          authorization_header,
+          user_name
+        },
+        { attempts: 1 }
+      );
+
+      log.info(`submitted pdf execution job.id: ${job.id}`);
+
+      return Service.successResponse({ 'report_id': job.id, 'message': 'As Run PDF Report Request Accepted' }, 202);
+    } catch (err) {
+      return Service.rejectResponse(
+        `Failed to accept request for As Run PDF report: ${execution_id}`,
+        err,
+        400
+      );
+    }
   }
 
   /**
@@ -54,28 +77,53 @@ class PDFService {
    * comment Boolean include general comments. default is false. (optional)
    * returns File
    **/
-  static pdf_procedure_get({ procedure_id, version, toc_level, comment, authorization_header }) {
-    return new Promise(
-      async (resolve) => {
-        try {
-          const options = {
-            toc_level: toc_level,
-            comment: comment ? true : false
-          };
-          log.debug(`pdf_procedure_get options: ${options}`);       
-          let pdf_buffer = await proc_export.procedure_pdf(config.ING_SERVER, config.CORE_API_URL, 
-            procedure_id, version, options, authorization_header);
-          resolve(Service.successResponse({'_pdf_buffer': pdf_buffer}));
-        } catch (e) {
-          log.error('pdf_procedure_get error', e);
-          resolve(Service.rejectResponse(
-            `Failed to generate PDF for procedure: ${procedure_id} v: ${version}`,
-            e,
-            400
-          ));
-        }
-      },
-    );
+  static async pdf_procedure_get({ procedure_id, version, toc_level, comment, authorization_header }) {
+    let user_name = '';
+    try {
+      user_name = funcs.parse_username(authorization_header);
+    } catch (err) {
+      log.warning(`failed to get user_name. err: ${err}`);
+    }
+    try {
+      const options = {
+        toc_level: toc_level,
+        comment: comment ? true : false
+      };
+      log.debug(`pdf_procedure_get options: ${JSON.stringify(options)}`);
+
+      const job_counts = await report_queue.getJobCounts('completed', 'failed', 'active', 'delayed', 'paused', 'repeat');
+      log.info(`pdf job_counts: ${JSON.stringify(job_counts)}`);
+
+      const active_count = await report_queue.getActiveCount();
+      log.info(`pdf active_count: ${active_count}`);
+
+      const waiting_count = await report_queue.getWaitingCount();
+      log.info(`pdf waiting_count: ${waiting_count}`);
+
+      const job = await report_queue.add('pdf_report',
+        {
+          report_type: 'PROCEDURE',
+          procedure_id,
+          version,
+          options,
+          active_count,
+          waiting_count,
+          authorization_header,
+          user_name
+        },
+        { attempts: 1 }
+      );
+
+      log.info(`submitted pdf procedure job.id: ${job.id}`);
+
+      return Service.successResponse({ 'report_id': job.id, 'message': 'Procedure PDF Report Request Accepted' }, 202);
+    } catch (err) {
+      return Service.rejectResponse(
+        `Failed to accept request for Procedure PDF report: ${procedure_id} v: ${version}`,
+        err,
+        400
+      );
+    }
   }
 }
 

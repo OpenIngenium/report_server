@@ -4,11 +4,11 @@ const fs = require('fs');
 
 /*
 Query EVR Example
-https://ingenium-open.com/authoring/project-name-procedure-10005/8 // TODO: Update with your server URL
+https://ingenium-europa.jpl.nasa.gov/authoring/europa-procedure-10005/8
 11-1-3-13
 
 Wait EVR Example
-https://ingenium-open.com/execute/as_run/project-name-ingenium-10402 // TODO: Update with your server URL
+https://ingenium-europa.jpl.nasa.gov/execute/as_run/europa-ingenium-10402
 11-5-2-2
 
 */
@@ -25,10 +25,10 @@ async function main() {
   if (process.argv.length < 5) {
     console.log('USAGE: node test.js ingenium_server procedure procedure_id version');
     console.log('USAGE: node test.js ingenium_server execution execution_id');
-    console.log('EXAMPLE: node test.js https://ingenium-open.com procedure project-name-procedure-10093 0'); // TODO: Update with your server URL
-    console.log('EXAMPLE: node test.js https://ingenium-open.com procedure project-name-procedure-10093 0 --comment'); // TODO: Update with your server URL
-    console.log('EXAMPLE: node test.js https://ingenium-open.com execution project-name-ingenium-10748'); // TODO: Update with your server URL
-    console.log('EXAMPLE: node test.js https://ingenium-open.com execution project-name-ingenium-10748 --comment --ar-comment --dr-comment'); // TODO: Update with your server URL
+    console.log('EXAMPLE: node test.js https://ingenium-ci.cld.jpl.nasa.gov procedure europa-procedure-10093 0');
+    console.log('EXAMPLE: node test.js https://ingenium-ci.cld.jpl.nasa.gov procedure europa-procedure-10093 0 --comment');
+    console.log('EXAMPLE: node test.js https://ingenium-ci.cld.jpl.nasa.gov execution europa-ingenium-10748');
+    console.log('EXAMPLE: node test.js https://ingenium-ci.cld.jpl.nasa.gov execution europa-ingenium-10748 --comment --ar-comment --dr-comment');
     process.exit(-1);
   }
   

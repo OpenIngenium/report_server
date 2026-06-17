@@ -2,7 +2,7 @@
 
 const log = require('../../logger');
 const config = require('../../config'); 
-const diff = require('v-node-htmldiff');
+const diff = require('../htmldiff/htmldiff');
 const proc_export = require('../pdf/proc_export');
 const path = require('path');
 const uuid = require('uuid');
@@ -10,6 +10,7 @@ const funcs = require('../../funcs');
 const util = require('util');
 const crypto = require('crypto');
 const axios = require('axios');
+const { getUploadErrorMessage } = require('../../utils/errorMessages');
 
 const accessKey = config.FILE_SERVER_ACCESS_KEY;
 const secretKey = config.FILE_SERVER_SECRET_KEY;
@@ -77,8 +78,10 @@ async function upload_to_file_server(bucket, objectKey, buffer) {
     log.info(`HEADERS: ${JSON.stringify(response.headers)}`);
     log.info(`BODY: ${response.data}`);
   } catch(error) {
-    log.error(`Problem with request: ${error.message}`);
-    throw Error(error.message);
+    const bufferSizeMB = (buffer.length / (1024 * 1024)).toFixed(2);
+    const errorMsg = getUploadErrorMessage(error, bufferSizeMB, 'Diff report');
+    log.error(`Upload error (size: ${bufferSizeMB} MB): ${errorMsg}`);
+    throw Error(errorMsg);
   }
 };
 
@@ -233,6 +236,10 @@ module.exports = async function generate_diff_report(job) {
         throw Error(msg);
       }
     } catch (err) {
+      if (await funcs.was_aborted(job)) {
+        log.info(`JobId ${job.id}: aborted by user; suppressing error email. underlying err: ${err.message}`);
+        return;
+      }
       let subject = 'Ingenium Diffing Report Error';
       let html_body = `<h2>Report Generation Error</h2> 
                       Base Id: ${base_id} <br>

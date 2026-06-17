@@ -235,8 +235,26 @@ function update_image_src(html_str) {
 
 
 module.exports.to_pdf = async function to_pdf(html_content, pdf_header) {
-  const pdf_footer = `<div style="width: 100%"><p style="${STYLE_STR}">The technical data in this document is controlled under the U.S. Export Regulations; ` + 
-    `release to foreign persons may require an export authorization.</p><p class="pageNumber" style="${STYLE_STR}"></p></div>`;
+  // Default ITAR export-control text. PDF_CUSTOM_FOOTER (if set) replaces just
+  // this text block; the wrapping <div> and trailing page-number <p> are kept.
+  const default_footer_text = `<p style="${STYLE_STR}">The technical data in this document is controlled under the U.S. Export Regulations; ` +
+    `release to foreign persons may require an export authorization.</p>`;
+    
+  const footer_text = config.PDF_CUSTOM_FOOTER
+    ? (config.PDF_CUSTOM_FOOTER.includes('style=')
+        ? config.PDF_CUSTOM_FOOTER
+        : `<p style="${STYLE_STR}">${config.PDF_CUSTOM_FOOTER}</p>`)
+    : default_footer_text;
+  const final_footer = `<div style="width: 100%">${footer_text}<p class="pageNumber" style="${STYLE_STR}"></p></div>`;
+
+  // PDF_CUSTOM_HEADER (if set) is prepended as an extra top line above the
+  // existing per-document header. If no inline CSS, add default styling.
+  const final_header = config.PDF_CUSTOM_HEADER
+    ? (config.PDF_CUSTOM_HEADER.includes('style=')
+        ? `<div style="width: 100%">${config.PDF_CUSTOM_HEADER}</div>${pdf_header}`
+        : `<div style="width: 100%"><p style="${STYLE_STR}">${config.PDF_CUSTOM_HEADER}</p></div>${pdf_header}`)
+    : pdf_header;
+
     
   const t0 = new Date();
   const options = {
@@ -270,7 +288,7 @@ module.exports.to_pdf = async function to_pdf(html_content, pdf_header) {
     // See these articles on the use of networkidle2 option.
     // https://github.com/puppeteer/puppeteer/blob/v1.0.0/docs/api.md#pagegotourl-options
     // https://github.com/puppeteer/puppeteer/issues/
-    // When an image of external source (for example: ingenium-open-example.com) was embedded, networkidle0 took 2 mins before
+    // When an image of external source (for exampe: cae-jazz.jpl.nasa.gov) was embedded, networkidle0 took 2 mins before
     // returning. The image was not available anyhow since it required log-in.
     // - Switched to networkidle2 to avoid unnecessary delay. 
     // - Increased the timeout from the 30 secs default to 300 secs just in case.
@@ -282,6 +300,165 @@ module.exports.to_pdf = async function to_pdf(html_content, pdf_header) {
       let css_path = css_paths[i];
       await page.addStyleTag({path: css_path});
     }  
+
+    // Set viewport tall enough to include all chart containers so canvas renders properly
+    // Cap at 16000px to avoid Chromium out-of-memory crashes on very long documents
+    const bodyHeight = await page.evaluate(() => document.body.scrollHeight);
+    await page.setViewport({ width: 800, height: Math.min(bodyHeight || 600, 16000) });
+
+    // Inject ECharts and initialize charts
+    const echarts_path = path.join(__dirname, '..', '..', 'node_modules', 'echarts', 'dist', 'echarts.min.js');
+    if (fs.existsSync(echarts_path)) {
+      await page.addScriptTag({path: echarts_path});
+      await page.evaluate(() => {
+        // DOY time conversion: "YYYY-DOYThh:mm:ss.SSSSSS" -> epoch ms
+        function doyToEpochMs(doyStr) {
+          if (!doyStr) return NaN;
+          var parts = String(doyStr).split('T');
+          var ymd = parts[0];
+          var timeRaw = parts[1] || '00:00:00.000';
+          if (!ymd) return NaN;
+          var ydParts = ymd.split('-');
+          var year = parseInt(ydParts[0], 10);
+          var doy = parseInt(ydParts[1], 10);
+          if (!year || !doy) return NaN;
+          var base = new Date(Date.UTC(year, 0, 1));
+          base.setUTCDate(doy);
+          var timeParts = timeRaw.split(':');
+          var h = parseInt(timeParts[0] || '0', 10);
+          var m = parseInt(timeParts[1] || '0', 10);
+          var sMs = (timeParts[2] || '0').split('.');
+          var s = parseInt(sMs[0] || '0', 10);
+          var frac = sMs[1] || '0';
+          var ms = parseInt(frac.slice(0, 3).padEnd(3, '0'), 10) || 0;
+          base.setUTCHours(h, m, s, ms);
+          return base.getTime();
+        }
+
+        function toEpochMs(t) {
+          if (typeof t === 'number' && isFinite(t)) return t;
+          if (typeof t === 'string') {
+            // DOY format: "YYYY-DOYThh:mm:ss..."
+            if (/^\d{4}-\d{3}T/.test(t)) return doyToEpochMs(t);
+            // Numeric string
+            if (/^[0-9.]+$/.test(t)) return Number(t);
+            // ISO string
+            var parsed = Date.parse(t);
+            if (isFinite(parsed)) return parsed;
+          }
+          return Number(t);
+        }
+
+        const chartContainers = document.querySelectorAll('[data-series-chart]');
+        chartContainers.forEach((container, idx) => {
+          const seriesName = container.getAttribute('data-series-name');
+          const chartId = container.id;
+          const scriptEl = document.querySelector('script[data-for="' + chartId + '"]');
+          if (!scriptEl) return;
+          const rawData = scriptEl.textContent;
+          if (!rawData) return;
+          try {
+            const fileData = JSON.parse(rawData);
+            const seriesOutput = fileData[seriesName] || Object.values(fileData)[0] || {};
+            const isSclk = String(seriesOutput.timetype || '').toUpperCase() === 'SCLK';
+            const allSeries = seriesOutput.series || [];
+
+            const lineSeries = allSeries
+              .filter(s => s.series_type === 'HORIZONTAL')
+              .map(s => ({
+                name: s.name,
+                type: 'line',
+                smooth: false,
+                showSymbol: true,
+                symbol: 'circle',
+                symbolSize: 4,
+                lineStyle: { width: 2, color: s.color },
+                itemStyle: { color: s.color },
+                data: s.data.map(([t, v]) => [isSclk ? Number(t) : toEpochMs(t), v])
+              }));
+
+            const legends = allSeries
+              .filter(s => s.series_type === 'HORIZONTAL')
+              .map(s => s.name);
+
+            // Build vertical event mark lines
+            const verticalSeries = allSeries.find(s => s.series_type === 'VERTICAL');
+            let markLineSeries = null;
+            if (verticalSeries && verticalSeries.data && verticalSeries.data.length > 0) {
+              const allX = [];
+              lineSeries.forEach(s => s.data.forEach(d => allX.push(d[0])));
+              verticalSeries.data.forEach(([t]) => allX.push(isSclk ? Number(t) : toEpochMs(t)));
+              const minX = Math.min(...allX);
+              const maxX = Math.max(...allX);
+
+              markLineSeries = {
+                name: '__baseline__',
+                type: 'line',
+                data: [[minX, 0], [maxX + 1, 0]],
+                showSymbol: false,
+                lineStyle: { width: 0, color: 'transparent' },
+                itemStyle: { opacity: 0 },
+                tooltip: { show: false },
+                markLine: {
+                  symbol: ['none', 'none'],
+                  lineStyle: { color: verticalSeries.color || '#FF0000', width: 2, type: 'dashed' },
+                  label: {
+                    show: true,
+                    formatter: function(p) { return p.name; },
+                    position: 'insideEndBottom',
+                    rotate: 90,
+                    fontSize: 10,
+                    color: verticalSeries.color || '#FF0000',
+                    fontWeight: 'bold'
+                  },
+                  data: verticalSeries.data.map(([t, label]) => ({
+                    name: label,
+                    xAxis: isSclk ? Number(t) : toEpochMs(t)
+                  }))
+                }
+              };
+            }
+
+            const series = [];
+            if (markLineSeries) series.push(markLineSeries);
+            series.push(...lineSeries);
+
+            const option = {
+              animation: false,
+              legend: { bottom: 0, type: 'scroll', orient: 'horizontal', data: legends },
+              grid: { left: '8%', right: '8%', top: 40, bottom: 80 },
+              xAxis: {
+                type: 'time',
+                axisLabel: {
+                  formatter: function(v) {
+                    if (isSclk) {
+                      // For SCLK, show raw value with fractional precision
+                      var n = Number(v);
+                      var str = String(n);
+                      var idx = str.indexOf('.');
+                      return idx >= 0 ? n.toFixed(str.length - idx - 1) : String(n);
+                    }
+                    var d = new Date(v);
+                    var pad = function(n, w) { return String(n).padStart(w || 2, '0'); };
+                    return pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) + ':' + pad(d.getUTCSeconds());
+                  },
+                  hideOverlap: true
+                }
+              },
+              yAxis: { type: 'value' },
+              series: series
+            };
+
+            const chart = echarts.init(container, null, { renderer: 'svg' });
+            chart.setOption(option);
+          } catch (e) {
+            console.error('Chart init error:', e);
+          }
+        });
+      });
+      // Wait for charts to finish rendering
+      await page.waitFor(5000);
+    }
 
     const t3 = new Date();
     log.debug(`HTML page was loaded in ${(t3.getTime() - t2.getTime())/1000} seconds`);  
@@ -295,8 +472,8 @@ module.exports.to_pdf = async function to_pdf(html_content, pdf_header) {
         right: '40px'
       },
       displayHeaderFooter: true,
-      headerTemplate: pdf_header,
-      footerTemplate: pdf_footer
+      headerTemplate: final_header,
+      footerTemplate: final_footer
     };
     pdf_buffer = await page.pdf(pdf_options);
 
@@ -325,6 +502,477 @@ module.exports.to_pdf = async function to_pdf(html_content, pdf_header) {
 
   return pdf_buffer;
 }
+
+// ---------------------------------------------------------------------------
+// Advanced Layout helpers for CUSTOM_SCRIPT
+// ---------------------------------------------------------------------------
+
+const VERIFICATION_INDICATORS = {
+  'GREATER_THAN': '>',
+  'LESS_THAN': '<',
+  'GREATER_THAN_OR_EQUAL': '\u2265',
+  'LESS_THAN_OR_EQUAL': '\u2264',
+  'EQUAL': '=',
+  'NOT_EQUAL': '\u2260',
+  'RECORD': 'Record',
+  'NOT_PRESENT': '\u220C',
+  'CONTAINS': '\u220B',
+  'INCLUSIVE_RANGE': '\u2264 x \u2264',
+  'EXCLUSIVE_RANGE': '< x <',
+};
+
+function adv_get_field_value(fieldName, inputs, outputs) {
+  const input = (inputs || []).find(i => i.name === fieldName);
+  if (input) {
+    if (input.type === 'VERIFICATION_COND' && input.value) {
+      const parts = input.value.split(',').map(s => s.trim());
+      const conditionKey = parts[0] || '';
+      const value = parts[1] || '';
+      const rangeFrom = parts[2] || '';
+      const rangeTo = parts[3] || '';
+      const indicator = VERIFICATION_INDICATORS[conditionKey] || conditionKey;
+      if (conditionKey === 'INCLUSIVE_RANGE' || conditionKey === 'EXCLUSIVE_RANGE') {
+        return `${rangeFrom} ${indicator} ${rangeTo}`;
+      } else if (conditionKey === 'RECORD' || conditionKey === 'NOT_PRESENT') {
+        return indicator;
+      } else {
+        return `${indicator} ${value}`;
+      }
+    }
+    return (input.value !== undefined && input.value !== null) ? String(input.value) : '';
+  }
+  const output = (outputs || []).find(o => o.name === fieldName);
+  if (output) {
+    return (output.value !== undefined && output.value !== null) ? String(output.value) : '';
+  }
+  return '';
+}
+
+function adv_render_template(template, inputs, outputs) {
+  if (!template) return '';
+  return String(template).replace(/{([^}]+)}/g, (_, fieldExpr) => {
+    const match = fieldExpr.match(/^([^\[\]]+)(?:\[(\d+)\])?$/);
+    if (!match) return '';
+    const fieldName = match[1];
+    const indexStr = match[2];
+    const value = adv_get_field_value(fieldName, inputs, outputs);
+    if (indexStr !== undefined) {
+      const index = parseInt(indexStr, 10);
+      if (typeof value === 'string') {
+        const parts = value.split(',').map(s => s.trim());
+        return parts[index] !== undefined ? parts[index] : '';
+      }
+      return '';
+    }
+    return value;
+  });
+}
+
+function adv_render_row_template(template, row) {
+  if (!template) return '';
+  return String(template).replace(/{([^}]+)}/g, (_, fieldName) => {
+    return (row && row[fieldName] !== undefined && row[fieldName] !== null) ? String(row[fieldName]) : '';
+  });
+}
+
+function adv_group_by_rows(items) {
+  const layoutItems = Array.isArray(items) ? items : [];
+  if (layoutItems.length === 0) return [];
+
+  const groups = {};
+  const normalized = layoutItems.map(item => {
+    const layout = (item && item.layout) || {};
+    return {
+      ...item,
+      layout: {
+        row: layout.row || 1,
+        column: layout.column || 1,
+        width: layout.width || 12,
+        height: layout.height || 1,
+        align: layout.align || 'LEFT',
+      }
+    };
+  });
+
+  normalized.forEach(item => {
+    const row = item.layout.row;
+    if (!groups[row]) groups[row] = [];
+    groups[row].push(item);
+  });
+
+  const allRows = normalized.map(item => item.layout.row);
+  const minRow = Math.min(...allRows);
+  const maxRow = Math.max(...allRows);
+
+  for (let row = minRow; row <= maxRow; row++) {
+    if (!groups[row]) groups[row] = [];
+  }
+
+  Object.keys(groups).forEach(rowKey => {
+    const row = groups[rowKey];
+    row.sort((a, b) => a.layout.column - b.layout.column);
+    let lastEnd = 0;
+    row.forEach(item => {
+      const offset = Math.max(item.layout.column - (lastEnd + 1), 0);
+      item._offset = offset;
+      lastEnd = item.layout.column + item.layout.width - 1;
+    });
+  });
+
+  return Array.from({ length: maxRow - minRow + 1 }, (_, i) => {
+    const row = i + minRow;
+    return groups[row] || [];
+  });
+}
+
+async function adv_fetch_series_data(view_elems) {
+  const fetchPromises = [];
+
+  function collectSeriesFields(rows) {
+    if (!Array.isArray(rows)) return;
+    for (const row of rows) {
+      if (row.is_empty) continue;
+      const fields = row.fields || [];
+      for (const field of fields) {
+        if (field.is_series && field.series_url) {
+          fetchPromises.push({ field, url: field.series_url });
+        }
+      }
+    }
+  }
+
+  function collectFromLayoutItems(items) {
+    if (!Array.isArray(items)) return;
+    for (const item of items) {
+      collectSeriesFields(item.header_rows);
+      collectSeriesFields(item.content_rows);
+      if (item.result_segments) {
+        for (const seg of item.result_segments) {
+          if (seg.is_non_table) collectSeriesFields(seg.rows);
+        }
+      }
+    }
+  }
+
+  for (const elem of view_elems) {
+    if (!elem.props) continue;
+    if (elem.props.advanced_layout_items) {
+      collectFromLayoutItems(elem.props.advanced_layout_items);
+    }
+    if (elem.props.entries) {
+      for (const entry of elem.props.entries) {
+        if (entry.advanced_entry_layout_items) {
+          collectFromLayoutItems(entry.advanced_entry_layout_items);
+        }
+      }
+    }
+  }
+
+  // Run fetches in parallel but cap concurrency so we don't overwhelm the file
+  // server (MinIO/nginx returns 500 under sudden bursts of concurrent requests).
+  const SERIES_FETCH_CONCURRENCY = 2;
+  console.log(`[series-fetch] starting: total=${fetchPromises.length} concurrency=${SERIES_FETCH_CONCURRENCY}`);
+  const fetchStart = Date.now();
+  let successCount = 0;
+  let failCount = 0;
+  let cursor = 0;
+  async function worker(workerId) {
+    while (cursor < fetchPromises.length) {
+      const idx = cursor++;
+      const item = fetchPromises[idx];
+      const t0 = Date.now();
+      console.log(`[series-fetch] w${workerId} #${idx + 1}/${fetchPromises.length} GET ${item.url}`);
+      try {
+        const response = await axios.get(item.url);
+        const elapsed = Date.now() - t0;
+        const bytes = typeof response.data === 'string'
+          ? response.data.length
+          : JSON.stringify(response.data).length;
+        console.log(`[series-fetch] w${workerId} #${idx + 1} OK status=${response.status} bytes=${bytes} in ${elapsed}ms`);
+        item.field.series_data = JSON.stringify(response.data);
+        item.field.has_series_data = true;
+        successCount++;
+      } catch (err) {
+        const elapsed = Date.now() - t0;
+        const status = err.response && err.response.status;
+        console.log(`[series-fetch] w${workerId} #${idx + 1} FAIL status=${status || 'n/a'} in ${elapsed}ms msg=${err.message}`);
+        log.debug(`Failed to fetch series data from ${item.url}: ${err.message}`);
+        item.field.has_series_data = false;
+        failCount++;
+      }
+    }
+  }
+  const workers = [];
+  for (let i = 0; i < Math.min(SERIES_FETCH_CONCURRENCY, fetchPromises.length); i++) {
+    workers.push(worker(i));
+  }
+  await Promise.all(workers);
+  console.log(`[series-fetch] done: ok=${successCount} fail=${failCount} total_time=${Date.now() - fetchStart}ms`);
+}
+
+function adv_build_output_array_rows(outputArray) {
+  const cols = (outputArray && outputArray.outputs) ? outputArray.outputs : [];
+  if (!cols.length) return [];
+  const rowCount = Math.max(...cols.map(c => (c.values && c.values.length) || 0), 0);
+  return Array.from({ length: rowCount }, (_, rowIdx) => {
+    const rowObj = {};
+    cols.forEach(col => {
+      const val = (col.values && col.values[rowIdx] !== undefined) ? col.values[rowIdx] : '';
+      rowObj[col.name] = val;
+    });
+    return rowObj;
+  });
+}
+
+function adv_process_media_url(url) {
+  if (!url) return '';
+  let processed = url;
+  if (processed.startsWith(config.ING_SERVER + '/file_server/')) {
+    processed = processed.replace(config.ING_SERVER + '/file_server/', '/file_server/');
+  }
+  if (processed.startsWith('/file_server/')) {
+    processed = processed.replace('/file_server/', config.FILE_SERVER_API_HOST + '/');
+  } else if (!processed.startsWith('http://') && !processed.startsWith('https://') && !processed.startsWith('/')) {
+    // Relative bucket path — prepend file server host
+    processed = config.FILE_SERVER_API_HOST + '/' + processed;
+  }
+  return processed;
+}
+
+function adv_process_field(field, inputs, outputs) {
+  const layout = field.layout || {};
+  const widthPct = ((layout.width || 12) / 12 * 100).toFixed(2);
+  const offsetPct = field._offset > 0 ? (field._offset / 12 * 100).toFixed(2) : 0;
+  const align = (layout.align || 'LEFT').toLowerCase();
+
+  let cellStyle = `display: inline-block; width: ${widthPct}%; vertical-align: top; text-align: ${align}; padding: 2px 4px; box-sizing: border-box;`;
+  if (offsetPct > 0) {
+    cellStyle += ` margin-left: ${offsetPct}%;`;
+  }
+
+  const processed = {
+    cell_style: cellStyle,
+    is_field: false,
+    is_image: false,
+    is_series: false,
+    is_file: false,
+    is_display: false,
+    is_display_with_mouseover: false,
+    is_icon_info: false,
+    is_icon_status: false,
+  };
+
+  // Label
+  if (field.label && field.label.label_content) {
+    const labelAlign = (field.label.label_align || 'LEFT').toLowerCase();
+    const loc = field.label.label_loc || 'TOP';
+    processed.has_label_top = loc === 'TOP';
+    processed.has_label_bottom = loc === 'BOTTOM';
+    processed.has_label_left = loc === 'LEFT';
+    processed.has_label_right = loc === 'RIGHT';
+    processed.label_content = field.label.label_content;
+    if (loc === 'LEFT') {
+      processed.label_style = `font-weight: bold; margin-right: 6px;`;
+    } else if (loc === 'RIGHT') {
+      processed.label_style = `font-weight: bold; margin-left: 6px;`;
+    } else {
+      processed.label_style = `text-align: ${labelAlign}; font-weight: bold; margin-bottom: 3px;`;
+    }
+  }
+
+  const fieldValue = adv_get_field_value(field.field_name, inputs, outputs);
+  const output = (outputs || []).find(o => o.name === field.field_name);
+  const input = (inputs || []).find(i => i.name === field.field_name);
+
+  if (field.layout_type === 'FIELD' || field.layout_type === 'IMAGE' || field.layout_type === 'SERIES') {
+    const outputType = output ? output.type : '';
+    const isImage = field.layout_type === 'IMAGE' || outputType === 'IMAGE';
+    const isSeries = field.layout_type === 'SERIES' || outputType === 'SERIES';
+    const isFile = outputType === 'FILE';
+
+    if (isImage) {
+      processed.is_image = true;
+      processed.image_url = adv_process_media_url(fieldValue);
+    } else if (isSeries) {
+      processed.is_series = true;
+      processed.series_url = adv_process_media_url(fieldValue);
+      processed.chart_id = 'chart_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+      processed.series_name = field.field_name || 'series';
+    } else if (isFile) {
+      processed.is_file = true;
+      processed.file_url = adv_process_media_url(fieldValue);
+    } else if ((field.field_name === 'flight_channel' || field.field_name === 'sim_channel') && fieldValue && fieldValue.includes(',')) {
+      // Special case: flight_channel and sim_channel display comma-separated as "ID: X Name: Y"
+      const parts = fieldValue.split(',').map(s => s.trim());
+      processed.is_display = true;
+      processed.rendered_html = `<b>ID:</b> ${parts[0] || ''} <b>Name:</b> ${parts[1] || ''}`;
+    } else {
+      processed.is_field = true;
+      processed.field_value = fieldValue;
+      if (input) {
+        processed.field_name_display = input.name;
+      }
+    }
+  } else if (field.layout_type === 'DISPLAY') {
+    const template = field.template && field.template.template;
+    processed.rendered_html = adv_render_template(template, inputs, outputs);
+    if (field.mouseover && field.mouseover.mouseover_elements && field.mouseover.mouseover_elements.length > 0) {
+      processed.is_display_with_mouseover = true;
+      processed.mouseover_items = field.mouseover.mouseover_elements.map(el => {
+        const label = el.display_name || el.field_name;
+        const value = adv_get_field_value(el.field_name, inputs, outputs);
+        return { label, value };
+      });
+    } else {
+      processed.is_display = true;
+    }
+  } else if (field.layout_type === 'ICON' && field.icon_type === 'INFO') {
+    processed.is_icon_info = true;
+    if (field.mouseover && field.mouseover.mouseover_elements) {
+      processed.mouseover_items = field.mouseover.mouseover_elements.map(el => {
+        const label = el.display_name || el.field_name;
+        const value = adv_get_field_value(el.field_name, inputs, outputs);
+        return { label, value };
+      });
+    }
+  } else if (field.layout_type === 'ICON' && field.icon_type === 'STATUS') {
+    processed.is_icon_status = true;
+  }
+
+  return processed;
+}
+
+function adv_process_layout_rows(layoutItems, inputs, outputs) {
+  const rows = adv_group_by_rows(layoutItems);
+  return rows.map(rowFields => {
+    if (rowFields.length === 0) {
+      return { is_empty: true, fields: [] };
+    }
+    return {
+      is_empty: false,
+      fields: rowFields.map(field => adv_process_field(field, inputs, outputs))
+    };
+  });
+}
+
+function adv_get_result_segments(resultslayout, inputs, outputs, outputArray, entryOutputArray) {
+  const items = Array.isArray(resultslayout) ? resultslayout : [];
+  const segs = [];
+  let buffer = [];
+
+  for (const it of items) {
+    if (it.layout_type === 'TABLE') {
+      if (buffer.length) {
+        segs.push({ is_table: false, is_non_table: true, rows: adv_process_layout_rows(buffer, inputs, outputs) });
+        buffer = [];
+      }
+
+      const oaToUse = entryOutputArray || outputArray;
+      const oaRows = adv_build_output_array_rows(oaToUse);
+      const hasMouseover = it.mouseover && it.mouseover.mouseover_elements && it.mouseover.mouseover_elements.length > 0;
+
+      const columns = (it.table_column || []).map(col => {
+        const scale = hasMouseover ? 95 : 100;
+        const pct = (col.width / 12 * scale).toFixed(2);
+        return { column_label: col.column_label, width_style: `width: ${pct}%;` };
+      });
+
+      const tableRows = oaRows.map(row => {
+        const cells = (it.table_column || []).map(col => {
+          return { value: adv_render_row_template(col.template && col.template.template, row) };
+        });
+        let mouseover_items = [];
+        if (hasMouseover) {
+          mouseover_items = it.mouseover.mouseover_elements.map(el => {
+            const label = el.display_name || el.field_name;
+            const rawVal = row[el.field_name];
+            const value = (rawVal !== undefined && rawVal !== null) ? String(rawVal) : adv_get_field_value(el.field_name, inputs, outputs);
+            return { label, value };
+          });
+        }
+        return { cells, mouseover_items, has_mouseover_items: mouseover_items.length > 0 };
+      });
+
+      const tableSeg = {
+        is_table: true,
+        is_non_table: false,
+        has_table_mouseover: hasMouseover,
+        columns: columns,
+        table_rows: tableRows,
+      };
+
+      if (it.label && it.label.label_content) {
+        const labelAlign = (it.label.label_align || 'LEFT').toLowerCase();
+        tableSeg.has_label_top = it.label.label_loc === 'TOP';
+        tableSeg.has_label_bottom = it.label.label_loc === 'BOTTOM';
+        tableSeg.label_content = it.label.label_content;
+        tableSeg.label_style = `text-align: ${labelAlign}; font-weight: bold; margin-bottom: 5px;`;
+      }
+
+      segs.push(tableSeg);
+    } else {
+      buffer.push(it);
+    }
+  }
+  if (buffer.length) {
+    segs.push({ is_table: false, is_non_table: true, rows: adv_process_layout_rows(buffer, inputs, outputs) });
+  }
+  return segs;
+}
+
+function adv_process_layout(layout, inputs, outputs, outputArray, entries, executed) {
+  if (!Array.isArray(layout) || layout.length === 0) return [];
+
+  return layout.map(layoutItem => {
+    const isEntry = layoutItem.entry === 'TRUE';
+    const item = {
+      is_single_entry: !isEntry,
+      is_multi_entry: isEntry,
+    };
+
+    if (!isEntry) {
+      if (layoutItem.header && layoutItem.header.headerlayout && layoutItem.header.headerlayout.length > 0) {
+        item.has_header = true;
+        item.header_rows = adv_process_layout_rows(layoutItem.header.headerlayout, inputs, outputs);
+      }
+      if (layoutItem.content && layoutItem.content.contentlayout && layoutItem.content.contentlayout.length > 0) {
+        item.has_content = true;
+        item.content_rows = adv_process_layout_rows(layoutItem.content.contentlayout, inputs, outputs);
+      }
+      if (executed && layoutItem.results && layoutItem.results.resultslayout && layoutItem.results.resultslayout.length > 0) {
+        item.has_results = true;
+        item.result_segments = adv_get_result_segments(layoutItem.results.resultslayout, inputs, outputs, outputArray, null);
+      }
+    }
+
+    return item;
+  });
+}
+
+function adv_process_entry_layout(layout, entryInputs, entryOutputs, entryOutputArray, executed) {
+  if (!Array.isArray(layout) || layout.length === 0) return [];
+
+  return layout.filter(li => li.entry === 'TRUE').map(layoutItem => {
+    const item = {};
+
+    if (layoutItem.header && layoutItem.header.headerlayout && layoutItem.header.headerlayout.length > 0) {
+      item.has_header = true;
+      item.header_rows = adv_process_layout_rows(layoutItem.header.headerlayout, entryInputs, entryOutputs);
+    }
+    if (layoutItem.content && layoutItem.content.contentlayout && layoutItem.content.contentlayout.length > 0) {
+      item.has_content = true;
+      item.content_rows = adv_process_layout_rows(layoutItem.content.contentlayout, entryInputs, entryOutputs);
+    }
+    if (executed && layoutItem.results && layoutItem.results.resultslayout && layoutItem.results.resultslayout.length > 0) {
+      item.has_results = true;
+      item.result_segments = adv_get_result_segments(layoutItem.results.resultslayout, entryInputs, entryOutputs, null, entryOutputArray);
+    }
+
+    return item;
+  });
+}
+
+// ---------------------------------------------------------------------------
 
 function get_view_elements(mode, elements, tag_id_name_map, options) {
   const view_elems = [];
@@ -737,6 +1385,35 @@ function get_view_elements(mode, elements, tag_id_name_map, options) {
           }          
         });
       }
+
+      // Advanced Layout processing
+      const layout = step_input.layout;
+      if (Array.isArray(layout) && layout.length > 0) {
+        view_elem.props.is_advanced_layout = true;
+        view_elem.props.advanced_layout_items = adv_process_layout(
+          layout,
+          step_data.inputs || [],
+          step_data.outputs || [],
+          step_data.output_array,
+          step_data.entries || [],
+          view_elem.executed
+        );
+        // Process entries with advanced layout
+        if (step_data.entries) {
+          step_data.entries.forEach((entry) => {
+            entry.has_advanced_entry_layout = true;
+            entry.advanced_entry_layout_items = adv_process_entry_layout(
+              layout,
+              entry.entry_inputs || [],
+              entry.entry_outputs || [],
+              entry.entry_output_array,
+              view_elem.executed
+            );
+          });
+        }
+      } else {
+        view_elem.props.is_old_layout = true;
+      }
     } else if (element.step_type === 'VERIFICATION_ITEM') {      
       view_elem.props = step_data;
     } else if (element.step_type === 'VERIFICATION_ITEM_STATUS') {      
@@ -1024,8 +1701,8 @@ module.exports.execution_html = async function execution_html(ingenium_server, c
   
   const view_elems = get_view_elements('EXECUTION', elements, tag_id_name_map, options);
   
-  // console.log('view_elems.length', view_elems.length);
-  // console.log(JSON.stringify(view_elems, 0, 2));
+  // Fetch series.json data for all chart fields
+  await adv_fetch_series_data(view_elems);
     
   const proc_data = {
     'EXECUTION': true,

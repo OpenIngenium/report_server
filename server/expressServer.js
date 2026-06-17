@@ -12,6 +12,7 @@ const { OpenApiValidator } = require('express-openapi-validator');
 const openapiRouter = require('./utils/openapiRouter');
 const log = require('./logger');
 var config = require('./config');
+const { getHttpErrorMessage } = require('./utils/errorMessages');
 
 const public_pem = config.public_pem;
 
@@ -132,8 +133,18 @@ class ExpressServer {
      ** */
     // eslint-disable-next-line no-unused-vars
     this.app.use((error, req, res, next) => {
-      const errorResponse = error.error || error.errors || error.message || 'Unknown error';
-      res.status(error.status || 500);
+      const statusCode = error.status || 500;
+      let errorResponse = error.error || error.errors || error.message || 'Unknown error';
+      
+      // Provide user-friendly messages for common HTTP errors
+      const commonErrorCodes = [400, 401, 403, 404, 408, 409, 413, 415, 422, 429, 500, 502, 503, 504];
+      if (commonErrorCodes.includes(statusCode)) {
+        const friendlyMessage = getHttpErrorMessage(statusCode, 'request');
+        errorResponse = `${friendlyMessage}${error.message ? ` Details: ${error.message}` : ''}`;
+        log.error(`HTTP ${statusCode} error: ${error.message || errorResponse}`);
+      }
+      
+      res.status(statusCode);
       res.type('json');
       res.json({ message: errorResponse });
     });

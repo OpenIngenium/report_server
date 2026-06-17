@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const ING_SERVER = 'https://ingenium-open.com'; // TODO: Update with your server URL
+const ING_SERVER = 'https://ingenium-psyche.jpl.nasa.gov';
 const FILE_SERVER_API_HOST = 'https://s3-us-gov-west-1.amazonaws.com';
 
 function update_image_src(html_str) {
