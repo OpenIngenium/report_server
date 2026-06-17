@@ -43,7 +43,6 @@
     "nodemailer": "^6.6.3",
     "ono": "^5.0.1",
     "openapi-sampler": "^1.0.0-beta.15",
-    "puppeteer": "1.20.0",
     "swagger-express-middleware": "^2.0.2",
     "swagger-tools": "^0.10.4",
     "swagger-ui-express": "^4.0.2",

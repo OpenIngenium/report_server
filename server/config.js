@@ -11,10 +11,9 @@ const config = {
 config.OPENAPI_YAML = path.join(config.ROOT_DIR, 'api', 'openapi.yaml');
 config.FULL_PATH = `${config.URL_PATH}:${config.URL_PORT}/${config.BASE_VERSION}`;
 config.SEARCH_API_URL = process.env.SEARCH_API_URL || 'http://127.0.0.1:3025/api/v1/';
-//config.CORE_API_URL = process.env.CORE_API_URL || 'http://127.0.0.1:8080/api/v5/';
-config.CORE_API_URL = 'https://ingenium-ci.jpl.nasa.gov/core_server/api/v5/';
+config.CORE_API_URL = process.env.CORE_API_URL || 'http://127.0.0.1:8080/api/v5/';
 
-config.FILE_SERVER_API_HOST = process.env.FILE_SERVER_API_HOST || 'https://ingenium-ci.jpl.nasa.gov/minio'; //'http://100.64.153.20:9000';
+config.FILE_SERVER_API_HOST = process.env.FILE_SERVER_API_HOST || 'http://127.0.0.1:9000';
 // config.FILE_SERVER_API_HOST = process.env.FILE_SERVER_API_HOST || 'https://s3-us-gov-west-1.amazonaws.com';
 
 config.ING_SERVER = process.env.ING_SERVER || 'http://localhost';
@@ -28,16 +27,14 @@ config.OUTPUT_DIR = process.env.OUTPUT_DIR || 'output';
 config.REPORT_TIMEOUT = process.env.REPORT_TIMEOUT ? parseInt(process.env.REPORT_TIMEOUT) : 600000;
 
 // 5 min timeout for loading HTML page
-config.HTML_TIMEOUT = process.env.HTML_TIMEOUT ? parseInt(process.env.HTML_TIMEOUT) : 3000000;
+config.HTML_TIMEOUT = process.env.HTML_TIMEOUT ? parseInt(process.env.HTML_TIMEOUT) : 300000;
 
 config.NUM_WORKERS = process.env.NUM_WORKERS ? parseInt(process.env.NUM_WORKERS) : 1;
 
 // to send browser activity logs to stdout
 config.BROWSER_DEBUG = (process.env.BROWSER_DEBUG && process.env.BROWSER_DEBUG.toLowerCase() === 'true') ? true : false;
 
-config.MEDIA_BUCKET = 'ingenium-media-ci';
-
-process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+config.MEDIA_BUCKET = process.env.MEDIA_BUCKET;
 
 config.FILE_SERVER_ACCESS_KEY = process.env.FILE_SERVER_ACCESS_KEY;
 
