@@ -1,6 +1,7 @@
 /* eslint-disable no-unused-vars */
 const Service = require('./Service');
 const log = require('../logger');
+const util = require('util');
 const { report_queue } = require('./queue/report_queue');
 
 // Only waiting + active are surfaced. Completed/failed/delayed are ignored.
@@ -54,7 +55,7 @@ class ReportQueueService {
       }
       return Service.successResponse({ jobs });
     } catch (err) {
-      log.error(`list_jobs error: ${err}`);
+      log.error(`list_jobs error: ${util.inspect(err)}`);
       return Service.rejectResponse(`Failed to list queue jobs`, err, 500);
     }
   }
@@ -103,7 +104,7 @@ class ReportQueueService {
           : 'Job removed from queue.'
       });
     } catch (err) {
-      log.error(`kill_job error: ${err}`);
+      log.error(`kill_job error: ${util.inspect(err)}`);
       return Service.rejectResponse(`Failed to kill job ${job_id}`, err, 500);
     }
   }

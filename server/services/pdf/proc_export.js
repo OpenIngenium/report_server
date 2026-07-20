@@ -487,7 +487,7 @@ module.exports.to_pdf = async function to_pdf(html_content, pdf_header) {
     log.debug(`Chromium was closed in ${(t5.getTime() - t4.getTime())/1000} seconds`);
 
     } catch (e) {
-      log.error(`Error Generating PDF: ${e}`);
+      log.error(`Error Generating PDF: ${util.inspect(e)}`);
     } finally {
       // See this github issue for more information on how to handle zombie process
       // https://github.com/puppeteer/puppeteer/issues/1825
@@ -496,7 +496,7 @@ module.exports.to_pdf = async function to_pdf(html_content, pdf_header) {
       try {
         process.kill(pid, 'SIGKILL');
       } catch (e) {
-        log.debug(`Error Killing Chromium: ${e}`);
+        log.debug(`Error Killing Chromium: ${util.inspect(e)}`);
       }
     }
 
@@ -1487,7 +1487,7 @@ module.exports.procedure_html = async function procedure_html(ingenium_server, c
   try {
     user_name = funcs.parse_username(authorization_header);
   } catch (err) {
-    log.warning(`failed to get user_name. err: ${err}`);    
+    log.warning(`failed to get user_name. err: ${util.inspect(err)}`);    
   }  
   
   let procedure_info = null;
@@ -1606,7 +1606,7 @@ module.exports.execution_html = async function execution_html(ingenium_server, c
   try {
     user_name = funcs.parse_username(authorization_header);
   } catch (err) {
-    log.warning(`failed to get user_name. err: ${err}`);    
+    log.warning(`failed to get user_name. err: ${util.inspect(err)}`);    
   }
 
   try {
@@ -1785,7 +1785,7 @@ async function save_files(file_stem_path, html_content, pdf_header) {
   if (checked) {
     fs.writeFile(html_path, html_content, 'utf-8', (err) => {
       if (err) {
-        log.warning(`Saving HTML file failed: ${err}`);          
+        log.warning(`Saving HTML file failed: ${util.inspect(err)}`);          
       } else {
         log.debug(`Saved HTML file as: ${html_path}`);          
       }
@@ -1799,7 +1799,7 @@ async function save_files(file_stem_path, html_content, pdf_header) {
     log.debug(`Save PDF file as: ${pdf_path}`);
     fs.writeFile(pdf_path, pdf_buffer, (err) => {
       if (err) {
-        log.warning(`Saving PDF file failed: ${err}`);          
+        log.warning(`Saving PDF file failed: ${util.inspect(err)}`);          
       } else {
         log.debug(`Saved PDF file as: ${pdf_path}`);          
       }

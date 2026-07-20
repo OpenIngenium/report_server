@@ -1,6 +1,7 @@
 /* eslint-disable no-unused-vars */
 const Service = require('./Service');
 const log = require('../logger');
+const util = require('util');
 const funcs = require('../funcs');
 const { report_queue } = require('./queue/report_queue');
 
@@ -22,7 +23,7 @@ class PDFService {
     try {
       user_name = funcs.parse_username(authorization_header);
     } catch (err) {
-      log.warning(`failed to get user_name. err: ${err}`);
+      log.warning(`failed to get user_name. err: ${util.inspect(err)}`);
     }
     try {
       const options = {
@@ -82,7 +83,7 @@ class PDFService {
     try {
       user_name = funcs.parse_username(authorization_header);
     } catch (err) {
-      log.warning(`failed to get user_name. err: ${err}`);
+      log.warning(`failed to get user_name. err: ${util.inspect(err)}`);
     }
     try {
       const options = {

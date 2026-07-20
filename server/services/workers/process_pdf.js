@@ -110,7 +110,7 @@ module.exports = async function generate_pdf_report(job) {
       log.debug(`JobId ${job.id}: Sending request confirmation email`);
       await funcs.send_email(user_name, subject, html_body);
     } catch (err) {
-      log.warning(`JobId ${job.id}: Failed to send request confirmation email. error: ${err}`);
+      log.warning(`JobId ${job.id}: Failed to send request confirmation email. error: ${util.inspect(err)}`);
     }
 
     try {
@@ -142,7 +142,7 @@ module.exports = async function generate_pdf_report(job) {
         throw Error(`Unknown report_type: ${report_type}`);
       }
     } catch (err) {
-      const msg = `JobId ${job.id}: Failed to generate pdf_buffer. error: ${err}`;
+      const msg = `JobId ${job.id}: Failed to generate pdf_buffer. error: ${util.inspect(err)}`;
       log.error(msg);
       throw Error(msg);
     }
@@ -151,7 +151,7 @@ module.exports = async function generate_pdf_report(job) {
       log.debug(`JobId ${job.id}: Uploading File and Getting URL. filename: ${filename}`);
       fileUrl = await upload_file(config.MEDIA_BUCKET, filename, pdf_buffer);
     } catch (err) {
-      const msg = `JobId ${job.id}: Failed to upload file. error: ${err}`;
+      const msg = `JobId ${job.id}: Failed to upload file. error: ${util.inspect(err)}`;
       log.error(msg);
       throw Error(msg);
     }
@@ -170,7 +170,7 @@ module.exports = async function generate_pdf_report(job) {
       log.debug(`JobId ${job.id}: Sending Email with file URL: ${fileUrl}`);
       await funcs.send_email(user_name, subject, html_body);
     } catch (err) {
-      const msg = `JobId ${job.id}: Failed to send completion email. error: ${err}`;
+      const msg = `JobId ${job.id}: Failed to send completion email. error: ${util.inspect(err)}`;
       log.error(msg);
       throw Error(msg);
     }

@@ -2,6 +2,7 @@
 
 const axios = require('axios');
 const log = require('../../logger');
+const util = require('util');
 const funcs = require('../../funcs');
 const excel = require('exceljs');
 const config = require('../../config'); 
@@ -171,7 +172,7 @@ module.exports.search_report = async function search_report(search_api_url, opti
     try {
         user_name = funcs.parse_username(authorization_header);
     } catch (err) {
-        log.warning(`failed to get user_name. err: ${err}`);    
+        log.warning(`failed to get user_name. err: ${util.inspect(err)}`);    
     }  
 
     let log_entry = {
@@ -189,7 +190,7 @@ module.exports.search_report = async function search_report(search_api_url, opti
         excel_workbook_buffer = await excel_workbook.xlsx.writeBuffer();
     }
     catch(err) {
-        log.warning(`failed to get excel workbook. err: ${err}`);    
+        log.warning(`failed to get excel workbook. err: ${util.inspect(err)}`);    
     }
 
     return excel_workbook_buffer;

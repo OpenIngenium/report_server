@@ -2,6 +2,7 @@
 
 const bullmq = require('bullmq');
 const path = require('path');
+const util = require('util');
 
 const log = require('../../logger');
 const config = require('../../config');
@@ -34,7 +35,7 @@ async function init_queue() {
 
   // register event listeners
   report_queue.on('error', function(error) {
-    log.error(`Error: ${error}`);
+    log.error(`Error: ${util.inspect(error)}`);
   });
 
   report_queue.on('waiting', function(job){
@@ -60,7 +61,7 @@ async function init_queue() {
   });
 
   report_queue.on('failed', async function(job, err){
-    log.info(`Failed in Queue JobID: ${job.id}. Error: ${err}`);
+    log.info(`Failed in Queue JobID: ${job.id}. Error: ${util.inspect(err)}`);
     let count = await job.queue.getJobCounts();
     log.info(`job count: ${count}`);
   });
@@ -90,7 +91,7 @@ async function init_queue() {
         log.info(`worker ${i}: ${err.message} (expected after abort)`);
         return;
       }
-      log.error(`worker ${i} error: ${err && err.stack ? err.stack : err}`);
+      log.error(`worker ${i} error: ${util.inspect(err)}`);
     });
   }
 }

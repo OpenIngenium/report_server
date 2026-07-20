@@ -130,7 +130,7 @@ module.exports = async function generate_diff_report(job) {
         log.debug(`JobId ${job.id}: Sending request confirmation email`);
         await funcs.send_email(user_name, subject, html_body);
       } catch (err) {
-        log.warning(`JobId ${job.id}: Failed to send request confirmation email. error: ${err}`);
+        log.warning(`JobId ${job.id}: Failed to send request confirmation email. error: ${util.inspect(err)}`);
       }
     
       if (target_type == 'PROCEDURE' && target_version == undefined) {
@@ -143,7 +143,7 @@ module.exports = async function generate_diff_report(job) {
             let { html_content } = await proc_export.procedure_html(config.ING_SERVER, config.CORE_API_URL, target_id, target_version, procedure_options, authorization_header);
             target_html = html_content;
           } catch (err) {
-            const msg = `JobId ${job.id}: Failed to get target_html PROCEDURE. error: ${err}`;
+            const msg = `JobId ${job.id}: Failed to get target_html PROCEDURE. error: ${util.inspect(err)}`;
             log.error(msg);
             throw Error(msg);
           }
@@ -152,7 +152,7 @@ module.exports = async function generate_diff_report(job) {
           try {
             target_html = await proc_export.execution_html(config.ING_SERVER, config.CORE_API_URL, target_id, execution_options, authorization_header);
           } catch (err) {
-            const msg = `JobId ${job.id}: Failed to get target_html EXECUTION. error: ${err}`;
+            const msg = `JobId ${job.id}: Failed to get target_html EXECUTION. error: ${util.inspect(err)}`;
             log.error(msg);
             throw Error(msg);
           }
@@ -169,7 +169,7 @@ module.exports = async function generate_diff_report(job) {
             let { html_content } = await proc_export.procedure_html(config.ING_SERVER, config.CORE_API_URL, base_id, base_version, procedure_options, authorization_header);
             base_html = html_content;
           } catch (err) {
-            const msg = `JobId ${job.id}: Failed to get base_html PROCEDURE. error: ${err}`;
+            const msg = `JobId ${job.id}: Failed to get base_html PROCEDURE. error: ${util.inspect(err)}`;
             log.error(msg);
             throw Error(msg);
           }
@@ -178,7 +178,7 @@ module.exports = async function generate_diff_report(job) {
           try {
             base_html = await proc_export.execution_html(config.ING_SERVER, config.CORE_API_URL, base_id, execution_options, authorization_header);
           } catch (err) {
-            const msg = `JobId ${job.id}: Failed to get base_html EXECUTION. error: ${err}`;
+            const msg = `JobId ${job.id}: Failed to get base_html EXECUTION. error: ${util.inspect(err)}`;
             log.error(msg);
             throw Error(msg);
           }
@@ -192,7 +192,7 @@ module.exports = async function generate_diff_report(job) {
         //   await new Promise(r => setTimeout(r, 60000));
         // }
       } catch (err) {
-        const msg = `JobId ${job.id}: Failed to get html_diff. error: ${err}`;
+        const msg = `JobId ${job.id}: Failed to get html_diff. error: ${util.inspect(err)}`;
         log.error(msg);
         throw Error(msg);
       }
@@ -201,7 +201,7 @@ module.exports = async function generate_diff_report(job) {
         log.debug(`JobId ${job.id}: Getting pdf_buffer`);
         pdf_buffer = await proc_export.to_pdf(html_diff, pdf_header);
       } catch (err) {
-        const msg = `JobId ${job.id}: Failed to get pdf_buffer. error: ${err}`;
+        const msg = `JobId ${job.id}: Failed to get pdf_buffer. error: ${util.inspect(err)}`;
         log.error(msg);
         throw Error(msg);
       }
@@ -212,7 +212,7 @@ module.exports = async function generate_diff_report(job) {
         log.debug(`JobId ${job.id}: Uploading File and Getting URL. filename: ${filename}`)
         fileUrl = await upload_file(config.MEDIA_BUCKET, filename, pdf_buffer);
       } catch (err) {
-        const msg = `JobId ${job.id}: Failed to upload file. error: ${err}`;
+        const msg = `JobId ${job.id}: Failed to upload file. error: ${util.inspect(err)}`;
         log.error(msg);
         throw Error(msg);
       }
@@ -231,7 +231,7 @@ module.exports = async function generate_diff_report(job) {
         log.debug(`JobId ${job.id}: Sending Email with file URL: ${fileUrl}`)
         await funcs.send_email(user_name, subject, html_body);
       } catch (err) {
-        const msg = `JobId ${job.id}: Failed to send completion email. error: ${err}`;
+        const msg = `JobId ${job.id}: Failed to send completion email. error: ${util.inspect(err)}`;
         log.error(msg);
         throw Error(msg);
       }
