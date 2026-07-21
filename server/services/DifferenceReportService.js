@@ -6,7 +6,7 @@ const funcs = require('../funcs');
 const { report_queue } = require('./queue/report_queue');
 const { procedure_html, execution_html } = require('./pdf/proc_export');
 const report_emails = require('./email/report_emails');
-const config = require('../../server/config');
+const config = require('../config');
 const crypto = require('crypto');
 
 class DifferenceReportService {
