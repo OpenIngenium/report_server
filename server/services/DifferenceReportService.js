@@ -7,7 +7,7 @@ const { report_queue } = require('./queue/report_queue');
 const { procedure_html, execution_html } = require('./pdf/proc_export');
 const report_emails = require('./email/report_emails');
 const config = require('../config');
-const crypto = require('crypto');
+const { v4: uuidv4 } = require('uuid');
 
 class DifferenceReportService {
 
@@ -42,7 +42,7 @@ class DifferenceReportService {
         throw Error('base_version missing for PROCEDURE');
       }
 
-      const report_id = crypto.randomUUID();
+      const report_id = uuidv4();
 
       const procedure_options = {
         toc_level: null,
