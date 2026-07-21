@@ -4,6 +4,10 @@ const log = require('../logger');
 const util = require('util');
 const funcs = require('../funcs');
 const { report_queue } = require('./queue/report_queue');
+const { procedure_html, execution_html } = require('./pdf/proc_export');
+const report_emails = require('./email/report_emails');
+const config = require('../../server/config');
+const crypto = require('crypto');
 
 class PDFService {
 
@@ -35,31 +39,79 @@ class PDFService {
       };
       log.debug(`pdf_execution_get options: ${JSON.stringify(options)}`);
 
-      const job_counts = await report_queue.getJobCounts('completed', 'failed', 'active', 'delayed', 'paused', 'repeat');
-      log.info(`pdf job_counts: ${JSON.stringify(job_counts)}`);
+      const report_id = crypto.randomUUID();
 
-      const active_count = await report_queue.getActiveCount();
-      log.info(`pdf active_count: ${active_count}`);
+      setImmediate(async () => {
+        try {
+          const job_counts = await report_queue.getJobCounts('completed', 'failed', 'active', 'delayed', 'paused', 'repeat');
+          log.info(`pdf job_counts: ${JSON.stringify(job_counts)}`);
 
-      const waiting_count = await report_queue.getWaitingCount();
-      log.info(`pdf waiting_count: ${waiting_count}`);
+          const active_count = await report_queue.getActiveCount();
+          log.info(`pdf active_count: ${active_count}`);
 
-      const job = await report_queue.add('pdf_report',
-        {
-          report_type: 'EXECUTION',
-          execution_id,
-          options,
-          active_count,
-          waiting_count,
-          authorization_header,
-          user_name
-        },
-        { attempts: 1 }
-      );
+          const waiting_count = await report_queue.getWaitingCount();
+          log.info(`pdf waiting_count: ${waiting_count}`);
 
-      log.info(`submitted pdf execution job.id: ${job.id}`);
+          const ingenium_server = config.ING_SERVER;
+          const core_api_url = config.CORE_API_URL;
 
-      return Service.successResponse({ 'report_id': job.id, 'message': 'As Run PDF Report Request Accepted' }, 202);
+          const execution_html_data = await execution_html(
+            ingenium_server,
+            core_api_url,
+            execution_id,
+            options,
+            authorization_header
+          );
+          log.info(`execution html generated`);
+
+          const job = await report_queue.add(
+            'pdf_report',
+            {
+              report_type: 'EXECUTION',
+              execution_id,
+              active_count,
+              waiting_count,
+              user_name,
+              execution_html_data
+            },
+            {
+              attempts: 1,
+              jobId: report_id,
+              removeOnComplete: true,
+              removeOnFail: true
+            }
+          );
+
+          log.info(`submitted pdf execution job.id: ${job.id}`);
+
+          try {
+            log.debug(`ReportId ${report_id}: Sending report started email`);
+            const { subject, html_body } = report_emails.pdf_started({
+              report_type: 'EXECUTION',
+              report_label: `As Run ${execution_id}`,
+              active_count,
+              waiting_count
+            });
+            await funcs.send_email(user_name, subject, html_body);
+          } catch (err) {
+            log.warning(`ReportId ${report_id}: Failed to send report started email. error: ${util.inspect(err)}`);
+          }
+        } catch (err) {
+          log.error(`Failed to generate HTML or queue As Run PDF report: ${execution_id}, report_id: ${report_id}, err: ${util.inspect(err)}`);
+          try {
+            const { subject, html_body } = report_emails.pdf_error({
+              report_type: 'EXECUTION',
+              report_label: `As Run ${execution_id}`,
+              message: err.message
+            });
+            await funcs.send_email(user_name, subject, html_body);
+          } catch (email_err) {
+            log.error(`ReportId ${report_id}: Failed to send error email. error: ${util.inspect(email_err)}`);
+          }
+        }
+      });
+
+      return Service.successResponse({report_id, message: 'As Run PDF Report Request Accepted' }, 202);
     } catch (err) {
       return Service.rejectResponse(
         `Failed to accept request for As Run PDF report: ${execution_id}`,
@@ -92,32 +144,82 @@ class PDFService {
       };
       log.debug(`pdf_procedure_get options: ${JSON.stringify(options)}`);
 
-      const job_counts = await report_queue.getJobCounts('completed', 'failed', 'active', 'delayed', 'paused', 'repeat');
-      log.info(`pdf job_counts: ${JSON.stringify(job_counts)}`);
+      const report_id = crypto.randomUUID();
 
-      const active_count = await report_queue.getActiveCount();
-      log.info(`pdf active_count: ${active_count}`);
+      setImmediate(async () => {
+        try {
+          const job_counts = await report_queue.getJobCounts('completed', 'failed', 'active', 'delayed', 'paused', 'repeat');
+          log.info(`pdf job_counts: ${JSON.stringify(job_counts)}`);
 
-      const waiting_count = await report_queue.getWaitingCount();
-      log.info(`pdf waiting_count: ${waiting_count}`);
+          const active_count = await report_queue.getActiveCount();
+          log.info(`pdf active_count: ${active_count}`);
 
-      const job = await report_queue.add('pdf_report',
-        {
-          report_type: 'PROCEDURE',
-          procedure_id,
-          version,
-          options,
-          active_count,
-          waiting_count,
-          authorization_header,
-          user_name
-        },
-        { attempts: 1 }
-      );
+          const waiting_count = await report_queue.getWaitingCount();
+          log.info(`pdf waiting_count: ${waiting_count}`);
 
-      log.info(`submitted pdf procedure job.id: ${job.id}`);
+          const ingenium_server = config.ING_SERVER;
+          const core_api_url = config.CORE_API_URL;
 
-      return Service.successResponse({ 'report_id': job.id, 'message': 'Procedure PDF Report Request Accepted' }, 202);
+          const procedure_html_data = await procedure_html(
+            ingenium_server,
+            core_api_url,
+            procedure_id,
+            version,
+            options,
+            authorization_header
+          );
+
+          log.info(`procedure html generated`);
+
+          const job = await report_queue.add(
+            'pdf_report',
+            {
+              report_type: 'PROCEDURE',
+              procedure_id,
+              version,
+              active_count,
+              waiting_count,
+              user_name,
+              procedure_html_data
+            },
+            {
+              attempts: 1,
+              jobId: report_id,
+              removeOnComplete: true,
+              removeOnFail: true
+            }
+          );
+
+          log.info(`submitted pdf procedure job.id: ${job.id}`);
+
+          try {
+            log.debug(`ReportId ${report_id}: Sending report started email`);
+            const { subject, html_body } = report_emails.pdf_started({
+              report_type: 'PROCEDURE',
+              report_label: `Procedure ${procedure_id} (Version: ${version})`,
+              active_count,
+              waiting_count
+            });
+            await funcs.send_email(user_name, subject, html_body);
+          } catch (err) {
+            log.warning(`ReportId ${report_id}: Failed to send report started email. error: ${util.inspect(err)}`);
+          }
+        } catch (err) {
+          log.error(`Failed to generate HTML or queue Procedure PDF report: ${procedure_id} v: ${version}, report_id: ${report_id}, err: ${util.inspect(err)}`);
+          try {
+            const { subject, html_body } = report_emails.pdf_error({
+              report_type: 'PROCEDURE',
+              report_label: `Procedure ${procedure_id} (Version: ${version})`,
+              message: err.message
+            });
+            await funcs.send_email(user_name, subject, html_body);
+          } catch (email_err) {
+            log.error(`ReportId ${report_id}: Failed to send error email. error: ${util.inspect(email_err)}`);
+          }
+        }
+      });
+
+      return Service.successResponse({ report_id, message: 'Procedure PDF Report Request Accepted' }, 202);
     } catch (err) {
       return Service.rejectResponse(
         `Failed to accept request for Procedure PDF report: ${procedure_id} v: ${version}`,

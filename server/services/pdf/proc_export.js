@@ -1733,9 +1733,9 @@ module.exports.execution_html = async function execution_html(ingenium_server, c
   return html_content
 }
 
-module.exports.procedure_pdf = async function procedure_pdf(ingenium_server, core_api_url, procedure_id, version, options, authorization_header) {
+module.exports.procedure_pdf = async function procedure_pdf(procedure_id, version, procedure_html_data) {
   
-  let {html_content, procedure_info, procedure_version} = await module.exports.procedure_html(ingenium_server, core_api_url, procedure_id, version, options, authorization_header);
+  let {html_content, procedure_info, procedure_version} = procedure_html_data;
 
   const time_versioned = procedure_version.time_versioned ? procedure_version.time_versioned : 'N/A';
   const pbat_info = procedure_info.institutional_id.trim() === '' ?  
@@ -1757,9 +1757,9 @@ module.exports.procedure_pdf = async function procedure_pdf(ingenium_server, cor
 
 }
 
-module.exports.execution_pdf = async function execution_pdf(ingenium_server, core_api_url, execution_id, options, authorization_header) {
+module.exports.execution_pdf = async function execution_pdf(execution_id, execution_html_data) {
     
-  let html_content = await module.exports.execution_html(ingenium_server, core_api_url, execution_id, options, authorization_header);
+  let html_content = execution_html_data;
   
   const pdf_header = `<div style="width: 100%"><p style="${STYLE_STR}">As Run ID: ${execution_id}</p></div>`;
   try {
