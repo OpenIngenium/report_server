@@ -1744,9 +1744,7 @@ module.exports.procedure_pdf = async function procedure_pdf(procedure_id, versio
   const pdf_header = `<div style="width: 100%"><p style="${STYLE_STR}">${procedure_id} (Version: ${version} Date: ${time_versioned}) &nbsp; &nbsp; &nbsp;${pbat_info}</p></div>`;
   
   try {
-    const time_number = (new Date()).getTime();
-    const file_stem_path = path.join(config.OUTPUT_DIR, `${procedure_id}-v${version}-${time_number}`);
-    const pdf_buffer = await save_files(file_stem_path, html_content, pdf_header);
+    const pdf_buffer = await module.exports.to_pdf(html_content, pdf_header);
     return pdf_buffer    
   } catch (err) {
     log.error(`Failed to generate PDF. procedure_id ${procedure_id} version: ${version} error: ${util.inspect(err)}`);
@@ -1763,9 +1761,7 @@ module.exports.execution_pdf = async function execution_pdf(execution_id, execut
   
   const pdf_header = `<div style="width: 100%"><p style="${STYLE_STR}">As Run ID: ${execution_id}</p></div>`;
   try {
-    const time_number = (new Date()).getTime();
-    const file_stem_path = path.join(config.OUTPUT_DIR, `${execution_id}-${time_number}`);
-    const pdf_buffer = await save_files(file_stem_path, html_content, pdf_header);
+    const pdf_buffer = await module.exports.to_pdf(html_content, pdf_header);
     return pdf_buffer;
   } catch (err) {
     log.error(`Failed to generate PDF. execution_id: ${execution_id} error: ${util.inspect(err)}`);
@@ -1774,39 +1770,6 @@ module.exports.execution_pdf = async function execution_pdf(execution_id, execut
     });
   }
 
-}
-
-async function save_files(file_stem_path, html_content, pdf_header) {
-  const html_path = `${file_stem_path}.html`;
-  const pdf_path = `${file_stem_path}.pdf`;
-  
-  const checked = check_output_dir();
-  
-  if (checked) {
-    fs.writeFile(html_path, html_content, 'utf-8', (err) => {
-      if (err) {
-        log.warning(`Saving HTML file failed: ${util.inspect(err)}`);          
-      } else {
-        log.debug(`Saved HTML file as: ${html_path}`);          
-      }
-    });    
-  }
- 
-  const pdf_buffer = await module.exports.to_pdf(html_content, pdf_header);
-
-  if (checked) {
-    const timestamp = (new Date()).getTime();
-    log.debug(`Save PDF file as: ${pdf_path}`);
-    fs.writeFile(pdf_path, pdf_buffer, (err) => {
-      if (err) {
-        log.warning(`Saving PDF file failed: ${util.inspect(err)}`);          
-      } else {
-        log.debug(`Saved PDF file as: ${pdf_path}`);          
-      }
-    });      
-  }
-
-  return pdf_buffer;
 }
 
 module.exports.logon = async function logon(ingenium_server) {
@@ -1829,29 +1792,6 @@ module.exports.logon = async function logon(ingenium_server) {
   return authorization_header;
 }
 
-function check_output_dir() {
-  if (!fs.existsSync(config.OUTPUT_DIR)) {
-    log.warning(`ouput directory does not exist: ${config.OUTPUT_DIR}`);
-    return false;
-  }
-
-  const files = fs.readdirSync(config.OUTPUT_DIR);
-  // latest first
-  files.sort(function(a, b) {
-    return fs.statSync(path.join(config.OUTPUT_DIR, b)).mtime.getTime() - 
-           fs.statSync(path.join(config.OUTPUT_DIR, a)).mtime.getTime();
-  });
-  
-  // log.debug(JSON.stringify(files, 0, 2));
-  
-  // keep only 20 PDF files
-  for (let i=20; i < files.length; i++) {
-    let file_path = path.join(config.OUTPUT_DIR, files[i]);
-    log.debug(`Delete old PDF file: ${file_path}`);    
-    fs.unlinkSync(file_path);
-  }
-  return true;
-}
 
 
 
