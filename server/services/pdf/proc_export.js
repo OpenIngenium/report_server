@@ -1390,7 +1390,7 @@ function get_view_elements(mode, elements, tag_id_name_map, options) {
       const layout = step_input.layout;
       if (Array.isArray(layout) && layout.length > 0) {
         view_elem.props.is_advanced_layout = true;
-        view_elem.props.advanced_layout_items = adv_process_layout(
+        const advanced_layout_items = adv_process_layout(
           layout,
           step_data.inputs || [],
           step_data.outputs || [],
@@ -1398,6 +1398,7 @@ function get_view_elements(mode, elements, tag_id_name_map, options) {
           step_data.entries || [],
           view_elem.executed
         );
+        view_elem.props.advanced_layout_items = advanced_layout_items;
         // Process entries with advanced layout
         if (step_data.entries) {
           step_data.entries.forEach((entry) => {
@@ -1411,6 +1412,27 @@ function get_view_elements(mode, elements, tag_id_name_map, options) {
             );
           });
         }
+        // Build a single ordered list of render blocks that preserves the
+        // layout array order. Non-entry (single) layout items render in place;
+        // the repeating entries block is injected at the position of the first
+        // entry (entry === 'TRUE') layout item, mirroring the live UI order
+        // instead of always appending entries at the end.
+        const advanced_blocks = [];
+        let entries_injected = false;
+        advanced_layout_items.forEach((layout_item) => {
+          if (layout_item.is_multi_entry) {
+            if (!entries_injected) {
+              advanced_blocks.push({
+                is_entry_group: true,
+                entries: step_data.entries || []
+              });
+              entries_injected = true;
+            }
+          } else {
+            advanced_blocks.push(layout_item);
+          }
+        });
+        view_elem.props.advanced_blocks = advanced_blocks;
       } else {
         view_elem.props.is_old_layout = true;
       }

@@ -1167,7 +1167,7 @@
       {{/props.is_old_layout}}
       {{! ---- ADVANCED LAYOUT ---- }}
       {{#props.is_advanced_layout}}
-      {{#props.advanced_layout_items}}
+      {{#props.advanced_blocks}}
 
       {{#is_single_entry}}
       <div style="margin-top: 10px;">
@@ -1327,11 +1327,9 @@
       </div>
       {{/is_single_entry}}
 
-      {{/props.advanced_layout_items}}
-
-      {{! -- Advanced layout entries -- }}
-      {{#props.entries.length}}
-      {{#props.entries}}
+      {{! -- Advanced layout entries (rendered in layout order) -- }}
+      {{#is_entry_group}}
+      {{#entries}}
       {{#has_advanced_entry_layout}}
       {{#advanced_entry_layout_items}}
       <div class="adv-entry" style="margin-top: 5px; padding: 5px 0; border-bottom: 1px dotted #ccc;">
@@ -1491,9 +1489,10 @@
       </div>
       {{/advanced_entry_layout_items}}
       {{/has_advanced_entry_layout}}
-      {{/props.entries}}
-      {{/props.entries.length}}
+      {{/entries}}
+      {{/is_entry_group}}
 
+      {{/props.advanced_blocks}}
       {{/props.is_advanced_layout}}
 
     </div> 
