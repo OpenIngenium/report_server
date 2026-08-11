@@ -196,4 +196,8 @@ module.exports.search_report = async function search_report(search_api_url, opti
     return excel_workbook_buffer;
 }
 
+// Exported for unit testing of the workbook-building branches. Not part of the
+// public API.
+module.exports._generateExcelWorkbook = generateExcelWorkbook;
+
 

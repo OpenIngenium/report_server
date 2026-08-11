@@ -107,6 +107,24 @@ class ExpressServer {
       res.status(200);
       res.json(req.query);
     });
+    // Node >=19 exposes IncomingMessage#headers as a lazy, non-enumerable getter
+    // inherited from the prototype (previously it was an own enumerable property).
+    // express-openapi-validator validates requests by shallow-copying req via
+    // Object.assign, which only copies own enumerable properties, so `headers`
+    // was silently dropped and every request failed schema validation with
+    // "request should have required property 'headers'". Force `headers` to be
+    // an own enumerable property before the validator runs.
+    this.app.use((req, res, next) => {
+      if (!Object.prototype.hasOwnProperty.call(req, 'headers')) {
+        Object.defineProperty(req, 'headers', {
+          value: req.headers,
+          writable: true,
+          enumerable: true,
+          configurable: true,
+        });
+      }
+      next();
+    });
     new OpenApiValidator({
       apiSpecPath: this.openApiPath,
     }).install(this.app);

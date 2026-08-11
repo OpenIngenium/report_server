@@ -50,4 +50,8 @@ const log = winston.createLogger({
   transports: transports,
 });
 
+// Exported for unit testing of the formatter branches. Does not affect runtime
+// logging behavior.
+log.json_formatter = json_formatter;
+
 module.exports = log;

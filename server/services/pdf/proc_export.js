@@ -259,7 +259,7 @@ module.exports.to_pdf = async function to_pdf(html_content, pdf_header) {
   const t0 = new Date();
   const options = {
     headless: true,
-    ignoreHTTPSErrors: true,
+    acceptInsecureCerts: true,
     dumpio: config.BROWSER_DEBUG,    // to optionally send browser activity logs to stdout
     args: [
       '--no-sandbox',
@@ -457,7 +457,7 @@ module.exports.to_pdf = async function to_pdf(html_content, pdf_header) {
         });
       });
       // Wait for charts to finish rendering
-      await page.waitFor(5000);
+      await new Promise(resolve => setTimeout(resolve, 5000));
     }
 
     const t3 = new Date();

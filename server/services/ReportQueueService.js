@@ -111,3 +111,6 @@ class ReportQueueService {
 }
 
 module.exports = ReportQueueService;
+// Exported for unit testing of the internal helpers. Not part of the public API.
+module.exports._describe = describe;
+module.exports._summarize_job = summarize_job;
