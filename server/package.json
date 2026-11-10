@@ -1,0 +1,56 @@
+{
+  "name": "ingenium-report-service",
+  "version": "1.0.0",
+  "description": "Ingenium Report Service",
+  "main": "index.js",
+  "engines": {
+    "node": ">=24.22.1"
+  },
+  "scripts": {
+    "prestart": "npm install",
+    "start": "node index.js",
+    "setup:browser": "npx puppeteer browsers install chrome",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:coverage": "jest --coverage"
+  },
+  "keywords": [
+    "Ingenium",
+    "PDF"
+  ],
+  "license": "Apache-2.0",
+  "private": true,
+  "dependencies": {
+    "axios": "^1.20.0",
+    "body-parser": "^1.20.9",
+    "bullmq": "3.7.0",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "echarts": "5.6.0",
+    "exceljs": "^4.4.0",
+    "express": "^4.22.3",
+    "express-openapi-validator": "^1.8.1",
+    "jsonwebtoken": "^9.0.2",
+    "moment": "^2.31.0",
+    "mustache": "^4.2.0",
+    "nodemailer": "^10.2.1",
+    "puppeteer": "^24.0.0",
+    "swagger-ui-express": "^5.0.1",
+    "uuid": "^11.1.1",
+    "winston": "^3.17.0",
+    "yamljs": "^0.3.0"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0"
+  },
+  "overrides": {
+    "lodash": "^4.17.21",
+    "word-wrap": "^1.2.5",
+    "async": "^3.2.6",
+    "proxy-addr": "^2.0.8",
+    "uuid": "$uuid",
+    "express-openapi-validator": {
+      "multer": "^2.3.0"
+    }
+  }
+}
