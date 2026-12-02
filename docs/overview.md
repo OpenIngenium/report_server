@@ -18,7 +18,7 @@ Observed capabilities, each backed by a distinct service/controller pair (see [A
 
 ## Why asynchronous?
 
-PDF rendering (Puppeteer/Chromium) and HTML diffing can take a long time for large procedures/executions. Report-generation endpoints (`pdf_procedure_get`, `pdf_execution_get`, `get_difference_report`) therefore return `202 Accepted` with a `report_id` immediately, then do the actual work on a shared BullMQ/Redis queue. The requester gets no polling endpoint for report completion — instead they receive **email notifications** when the report starts and again when it's ready (or fails). `GET /report_queue` and `DELETE /report_queue/{job_id}` exist purely for operators to inspect/abort in-flight jobs (`server/services/ReportQueueService.js`), not for the requester to poll their own report.
+PDF rendering (Puppeteer/Chromium) and HTML diffing can take a long time for large procedures/executions. Report-generation endpoints (`pdf_procedure_get`, `pdf_execution_get`, `get_difference_report`) therefore return `202 Accepted` with a `report_id` immediately, then do the actual work on a shared BullMQ/Redis queue. The requester gets no polling endpoint for report completion — instead they receive **email notifications** when the report starts and again when it's ready (or fails). `GET /report_queue` and `DELETE /report_queue/{job_id}` exist to inspect/abort in-flight jobs (`server/services/ReportQueueService.js`): any user can list the queue, and a job can be aborted by an admin or by the user who requested it. They are not a way for the requester to poll their own report.
 
 Excel export endpoints (`get_executions`, `get_search_report`) are synchronous — they fetch data, build an `.xlsx` workbook with `exceljs`, and stream it back in the same HTTP response (`Controller.sendResponse` special-cases a `_excel_buffer` payload key — see `server/controllers/Controller.js`).
 
@@ -29,7 +29,7 @@ Excel export endpoints (`get_executions`, `get_search_report`) are synchronous �
 | HTTP framework | Express 4 | `server/expressServer.js` |
 | API contract & validation | OpenAPI 3.0 + `express-openapi-validator` | `server/api/openapi.yaml`, `server/expressServer.js` |
 | Interactive API docs | `swagger-ui-express` at `/api-docs` | `server/expressServer.js` |
-| Auth | `jsonwebtoken` (RS256 bearer JWT) | `server/expressServer.js` (`addJWTHandler`) |
+| Auth | `jsonwebtoken` (RS256 bearer JWT) | `server/utils/jwtAuth.js` (`addJWTHandler`) |
 | Job queue / async workers | `bullmq` (Redis-backed) | `server/services/queue/`, `server/services/workers/` |
 | PDF rendering | `puppeteer` (headless Chromium) | `server/services/pdf/proc_export.js` |
 | HTML templating | `mustache` | `server/services/pdf/procedure.mustache` |
