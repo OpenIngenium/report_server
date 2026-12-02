@@ -2,6 +2,8 @@
 const Service = require('./Service');
 const log = require('../logger');
 const util = require('util');
+const funcs = require('../funcs');
+const { scope_names } = require('../utils/jwtAuth');
 const { report_queue } = require('./queue/report_queue');
 
 // Only waiting + active are surfaced. Completed/failed/delayed are ignored.
@@ -67,12 +69,25 @@ class ReportQueueService {
    * not run; the underlying processor may still finish executing the
    * native work it had already started (e.g. an in-flight Puppeteer
    * render) since bullmq cannot forcibly terminate that.
+   *
+   * Only admins and the user who submitted the job may kill it.
    */
-  static async kill_job({ job_id }) {
+  static async kill_job({ job_id, authorization_header }) {
     try {
       const job = await report_queue.getJob(job_id);
       if (!job) {
         return Service.rejectResponse(`Job not found: ${job_id}`, new Error('not found'), 404);
+      }
+
+      const claims = funcs.parse_claims(authorization_header);
+      const owner = job.data && job.data.user_name;
+      const is_owner = !!owner && owner === claims.username;
+      if (!is_owner && !scope_names(claims).includes('admin')) {
+        return Service.rejectResponse(
+          'Only admins or the user who requested the report can abort it',
+          new Error('forbidden'),
+          403
+        );
       }
 
       const prior_state = await job.getState();
