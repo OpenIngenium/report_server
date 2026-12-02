@@ -10,13 +10,16 @@ Error handling in this service has four distinct layers, each with its own shape
 
 ## Layer 2: Auth failures
 
-`addJWTHandler` (`server/expressServer.js`) short-circuits with an explicit response for each failure mode rather than delegating to the generic error handler:
+`addJWTHandler` (`server/utils/jwtAuth.js`) short-circuits with an explicit response for each failure mode rather than delegating to the generic error handler:
 
 | Condition | Response |
 | --- | --- |
+| Operation has no `bearerAuth` security, neither its own nor the top-level one | `401 { message: "Endpoint has no security definition" }` |
 | No `Authorization` header (or doesn't start with `Bearer `) | `401 { message: "JWT token was not provided" }` |
 | `jwt.verify` throws | `401 { message: "Invalid JWT token", details: [e.toString()] }` |
-| Token valid but scopes don't intersect the route's required scopes | `403 { message: "user does not have the permission" }` |
+| Token valid but scopes don't intersect the route's required scopes (including a token with no `scopes` claim) | `403 { message: "user does not have the permission" }` |
+
+One service adds its own authorization check: `ReportQueueService.kill_job` returns `403 { message: "Only admins or the user who requested the report can abort it", details: [...] }` when a caller without `admin` tries to abort another user's job.
 
 See [Security](./security.md) for the full flow.
 
