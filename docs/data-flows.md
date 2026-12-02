@@ -10,7 +10,7 @@ End-to-end walkthroughs of every major workflow, using the actual function/file 
 Client request (Authorization: Bearer <JWT>)
 → CORS / body-parser / cookie-parser              (server/expressServer.js)
 → OpenApiValidator                                  (validates params/body against openapi.yaml; attaches request.openapi)
-→ addJWTHandler                                      (verifies JWT + scope, or short-circuits for scope-less routes)
+→ addJWTHandler                                      (server/utils/jwtAuth.js; verifies JWT + scope, or short-circuits for public routes)
 → openapiRouter()                                     (resolves controller+service by x-openapi-router-* + operationId)
 → Controller.handleRequest                             (collects params, calls Service method)
 → Service.<operationId>                                  (business logic; resolves {code, payload})
@@ -21,22 +21,23 @@ Client request (Authorization: Bearer <JWT>)
 
 ```mermaid
 flowchart TD
-    A[Request arrives] --> B{request.openapi.schema.security\nhas bearerAuth entry?}
-    B -->|no bearerAuth key| C[required_scopes = []]
-    B -->|yes| D[required_scopes = schema.security[i].bearerAuth]
-    C --> E{required_scopes.length == 0?}
-    D --> E
+    A[Request arrives] --> A1{request.openapi.schema set?}
+    A1 -->|no, not an API operation| A2[next() - ends at the 404 handler]
+    A1 -->|yes| B{bearerAuth entry in the operation security,\nor else in the top-level security?}
+    B -->|no| C[401 'Endpoint has no security definition']
+    B -->|yes| D[required_scopes = bearerAuth list]
+    D --> E{required_scopes.length == 0?}
     E -->|yes, e.g. /health| F[next() - no token check at all]
     E -->|no| G{Authorization header present\nand starts with 'bearer '?}
     G -->|no| H[401 'JWT token was not provided']
     G -->|yes| I[jwt.verify key, PUBLIC_PEM, RS256]
     I -->|throws| J[401 'Invalid JWT token']
-    I -->|ok, decoded.scopes| K{intersection of required_scopes\nand decoded scope names non-empty?}
+    I -->|ok, decoded.scopes| K{intersection of required_scopes\nand decoded scope names non-empty?\nmissing scopes claim = no scopes}
     K -->|yes| L[next() - proceed to openapiRouter]
     K -->|no| M[403 'user does not have the permission']
 ```
 
-Implemented entirely in `addJWTHandler` (`server/expressServer.js`). See [Security](./security.md) for the caveats (empty `PUBLIC_PEM` default, no origin restriction, etc.).
+Implemented entirely in `addJWTHandler` (`server/utils/jwtAuth.js`). See [Security](./security.md) for the caveats (empty `PUBLIC_PEM` default, no origin restriction, etc.).
 
 ## Procedure/Execution PDF report
 
@@ -121,8 +122,10 @@ Client → GET /executions?format=EXCEL&<filters>          (or POST /search_repo
 
 ```text
 Client → DELETE /report_queue/{job_id}
-  → ReportQueueController → ReportQueueService.kill_job({ job_id })
+  → ReportQueueController → ReportQueueService.kill_job({ job_id, authorization_header })
     → report_queue.getJob(job_id)  → 404 if not found
+    → claims = funcs.parse_claims(authorization_header)
+    → 403 unless the caller has the 'admin' scope or claims.username === job.data.user_name (non-empty)
     → prior_state = job.getState()
     → if prior_state === 'active': job.moveToFailed(new Error('Killed by user'), job.token || '0', false)  [best-effort]
     → job.remove()  [best-effort]
