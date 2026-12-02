@@ -34,6 +34,8 @@ npm run test:coverage  # with coverage report (this is what CI runs)
 
 Everything else — `config.js`, `funcs.js`, `logger.js`, `controllers/**`, `services/*.js` (top-level service classes), `services/email/**`, `services/executions/**`, `services/search_report/**`, `services/queue/process_report.js`, `services/workers/**`, `utils/**` — is expected to be **fully** covered.
 
+The JWT/scope check is not part of this exclusion: it lives in `utils/jwtAuth.js` and is fully covered.
+
 **Practical implication:** if you touch `proc_export.js`, `htmldiff.js`, `expressServer.js`, `index.js`, or `report_queue.js`, `npm run test:coverage`'s 100% threshold will not catch regressions there — those modules are intentionally left to integration testing (not present in this repository) or, for `htmldiff.js`, a dedicated suite that doesn't currently exist.
 
 ## Test inventory
@@ -49,7 +51,7 @@ Everything else — `config.js`, `funcs.js`, `logger.js`, `controllers/**`, `ser
 | `DifferenceReportService.test.js` | `services/DifferenceReportService.js` — validation, both HTML-fetch branches, queueing, emails |
 | `ExecutionService.test.js` | `services/ExecutionService.js` |
 | `SearchService.test.js` | `services/SearchService.js` |
-| `ReportQueueService.test.js` | `services/ReportQueueService.js` — `_describe`, `_summarize_job`, `list_jobs`, `kill_job` (including the internal-only `_describe`/`_summarize_job` exports) |
+| `ReportQueueService.test.js` | `services/ReportQueueService.js` — `_describe`, `_summarize_job`, `list_jobs`, `kill_job` including the admin-or-owner check (including the internal-only `_describe`/`_summarize_job` exports) |
 | `executions_excel_export.test.js` | `services/executions/excel_export.js` |
 | `search_excel_export.test.js` | `services/search_report/excel_export.js` — including the internal-only `_generateExcelWorkbook` export |
 | `report_emails.test.js` | `services/email/report_emails.js` |
@@ -58,6 +60,7 @@ Everything else — `config.js`, `funcs.js`, `logger.js`, `controllers/**`, `ser
 | `process_diff.test.js` | `services/workers/process_diff.js` — same shape as `process_pdf.test.js` |
 | `file_server_client.test.js` | `services/fileserver/file_server_client.js` — signing, `upload_file`/`upload_to_file_server`, `list_objects` XML parsing/pagination, `delete_object` |
 | `cleanup_pdfs.test.js` | `services/cleanup/cleanup_pdfs.js` — disabled/throttle/in-flight guards, key-pattern matching, age resolution, delete/skip/error accounting |
+| `jwtAuth.test.js` | `utils/jwtAuth.js` — every auth rule with real RS256 tokens signed by a throwaway key (pass-through, public, top-level fallback, deny by default, 401/403 cases, object and string scopes), plus a check that the real `openapi.yaml` has `health_get` as its only public operation |
 | `openapiRouter.test.js` | `utils/openapiRouter.js` — pass-through, dispatch, unknown-controller, and throwing-operation branches |
 | `errorMessages.test.js` | `utils/errorMessages.js` |
 | `config.test.js` | `config.js` — defaults and every environment-variable override |
