@@ -40,7 +40,7 @@ Grouped by concern; defaults and consumers are taken directly from `server/confi
 
 | Variable | Default | Consumed by |
 | --- | --- | --- |
-| `PUBLIC_PEM` | `''` (empty string) | `expressServer.js` (`addJWTHandler`) and `funcs.parse_username` — the RSA **public** key used to verify RS256 JWTs. With the default empty value, `jsonwebtoken.verify` will throw for any real token, so **every scoped endpoint effectively rejects all requests until this is set.** |
+| `PUBLIC_PEM` | `''` (empty string) | `utils/jwtAuth.js` (`addJWTHandler`) and `funcs.parse_claims` / `funcs.parse_username` — the RSA **public** key used to verify RS256 JWTs. With the default empty value, `jsonwebtoken.verify` will throw for any real token, so **every scoped endpoint effectively rejects all requests until this is set.** |
 
 ### Report generation & timeouts
 
