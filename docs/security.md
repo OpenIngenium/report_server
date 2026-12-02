@@ -6,26 +6,27 @@ This page describes security-relevant mechanisms **as implemented**. It does not
 
 ## Authentication: JWT bearer tokens (RS256)
 
-Implemented in `addJWTHandler` (`server/expressServer.js`), invoked as Express middleware after `OpenApiValidator` and before `openapiRouter()`:
+Implemented in `addJWTHandler(apiSpec)` (`server/utils/jwtAuth.js`, unit-tested in `tests/unit/jwtAuth.test.js`). `ExpressServer` installs it as `addJWTHandler(this.schema)`, after `OpenApiValidator` and before `openapiRouter()`:
 
-1. Reads `request.openapi.schema.security` (populated per-route by `express-openapi-validator` from `openapi.yaml`).
-2. Finds the `bearerAuth` entry (if any) and treats its scope array as `required_scopes`.
-3. **If `required_scopes.length === 0` (as declared for `/health`, `bearerAuth: []`), authentication is skipped entirely** — `next()` is called without reading the `Authorization` header at all.
-4. Otherwise, requires a header matching `Bearer <token>` (case-insensitive `bearer` prefix check); missing/malformed header → `401 "JWT token was not provided"`.
-5. Verifies the token: `jwt.verify(key, config.public_pem, { algorithms: ['RS256'] })`. A verification failure (bad signature, expired, malformed) → `401 "Invalid JWT token"` with the underlying error's `toString()` in `details`.
-6. On success, reads `decoded.scopes` (an array of either plain scope-name strings or `{ scope: name }` objects), computes the intersection with `required_scopes`. Empty intersection → `403 "user does not have the permission"`. Non-empty → `next()`.
+1. Requests that are not an API operation (no `request.openapi.schema`, i.e. outside the contract's `/api/v1` base path) are passed on with `next()`; they end at the 404 handler.
+2. Reads the operation's `security` (populated per-route by `express-openapi-validator` from `openapi.yaml`). **If the operation has no `security` block, the top-level `security` of `openapi.yaml` is used** (`bearerAuth: [basic]`).
+3. **Deny by default:** if there is no `bearerAuth` entry in either place → `401 "Endpoint has no security definition"` (logged as a warning).
+4. **If the `bearerAuth` scope list is empty (as declared for `/health`, `bearerAuth: []`), authentication is skipped entirely** — `next()` is called without reading the `Authorization` header at all. This explicit empty list is the only way to make an operation public.
+5. Otherwise, requires a header matching `Bearer <token>` (case-insensitive `bearer` prefix check); missing/malformed header → `401 "JWT token was not provided"`.
+6. Verifies the token: `jwt.verify(key, config.public_pem, { algorithms: ['RS256'] })`. A verification failure (bad signature, expired, malformed) → `401 "Invalid JWT token"` with the underlying error's `toString()` in `details`.
+7. On success, reads `decoded.scopes` (an array of either plain scope-name strings or `{ scope: name }` objects; a missing claim counts as no scopes) via `scope_names(claims)`, and computes the intersection with the required scopes. Empty intersection → `403 "user does not have the permission"`. Non-empty → `next()`.
 
-**Every endpoint except `/health` declares `bearerAuth: [basic]`** in `openapi.yaml` — i.e. there is currently only one scope name (`basic`) in use across the whole contract; the scope-intersection mechanism exists but is not (yet) used to differentiate access levels between endpoints.
+**Every endpoint except `/health` declares `bearerAuth: [basic]`** in `openapi.yaml`. `tests/unit/jwtAuth.test.js` checks the real contract: `health_get` is the only public operation, and every other operation requires at least one scope.
 
 ### Key management
 
 - Only the **public** half of the signing keypair is configured here (`PUBLIC_PEM`), for verification only. This service never issues tokens — token issuance is out of scope for this repository (presumably handled by the Ingenium Core platform, but that is not documented here — **unknown/not documented**).
 - `PUBLIC_PEM` defaults to `''` (empty string). `jsonwebtoken.verify` with an empty key will fail signature verification for any real RS256 token, so **in a default/unconfigured deployment, every scoped endpoint rejects all requests with 401** until an operator sets `PUBLIC_PEM`.
-- `funcs.parse_username` performs the same `jwt.verify` (independently — not shared code with `addJWTHandler`) purely to extract the `username` claim for logging and email addressing (`${username}@${config.EMAIL_DOMAIN}` in `funcs.send_email`).
+- `funcs.parse_claims` performs the same `jwt.verify` (independently — not shared code with `addJWTHandler`) to read the token claims inside services. `funcs.parse_username` uses it to extract the `username` claim for logging and email addressing (`${username}@${config.EMAIL_DOMAIN}` in `funcs.send_email`).
 
 ## Authorization: scopes
 
-Scope enforcement is coarse and entirely declarative — it lives in `openapi.yaml`'s per-operation `security` blocks, not in service code. There is no row-level/resource-level authorization anywhere in this repository: any caller with a valid token and the `basic` scope can request a PDF/diff/Excel export for *any* `procedure_id`/`execution_id`, subject only to whatever the upstream Core/Search API itself enforces (which this repository does not implement or control).
+Scope enforcement is coarse and declarative — it lives in `openapi.yaml`'s `security` blocks. The one resource-level rule is on the report queue: `DELETE /report_queue/{job_id}` requires `basic`, and `ReportQueueService.kill_job` then allows the abort only for callers with the `admin` scope or for the user who submitted the job (`job.data.user_name` equals the caller's `username`, both non-empty); anyone else gets `403`. Otherwise, any caller with a valid token and the `basic` scope can request a PDF/diff/Excel export for *any* `procedure_id`/`execution_id`, subject only to whatever the upstream Core/Search API itself enforces (which this repository does not implement or control).
 
 ## CORS
 
