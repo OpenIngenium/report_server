@@ -22,9 +22,9 @@ Everything that runs is under `server/`. The root of the repo is essentially pac
 ```text
 server/
 ├── index.js              # Process entry point: builds config/logger, launches ExpressServer
-├── expressServer.js       # Express app wiring: middleware, OpenAPI validation, auth, routing, error handling
+├── expressServer.js       # Express app wiring: middleware, OpenAPI validation, auth (from utils/jwtAuth.js), routing, error handling
 ├── config.js              # Centralized, environment-driven configuration object
-├── funcs.js                # Small shared utilities: JWT username parsing, email sending, abort detection, axios error normalization
+├── funcs.js                # Small shared utilities: JWT claims/username parsing, email sending, abort detection, axios error normalization
 ├── logger.js               # Winston logger with custom levels and JSON output format
 ├── package.json / package-lock.json  # Dependencies, npm scripts, Node engine requirement
 ├── jest.config.js          # Jest test runner config, coverage thresholds and exclusions
@@ -98,6 +98,7 @@ Relationship: `PDFService`/`DifferenceReportService` (request time) call into `s
 
 ## `server/utils/`
 
+- `jwtAuth.js` — `addJWTHandler(apiSpec)`, the bearer-JWT/scope middleware built from the loaded contract (deny by default), and `scope_names(claims)`. See [Security](./security.md).
 - `openapiRouter.js` — the only place that turns an OpenAPI operation into a controller/service call. Reads `x-openapi-router-controller` / `x-openapi-router-service` / `operationId` off `request.openapi.schema` (populated by `express-openapi-validator`) and dynamically instantiates `controllers[controllerName](services[serviceName])`.
 - `errorMessages.js` — pure functions mapping HTTP status codes / upload error shapes to human-readable strings, consumed by `expressServer.js`'s generic error handler and by the workers' file-upload error path.
 

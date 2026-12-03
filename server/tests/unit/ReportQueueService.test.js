@@ -2,10 +2,14 @@
 
 jest.mock('../../logger', () => require('./mocks/mockLogger').create());
 jest.mock('../../services/queue/report_queue', () => require('./mocks/mockQueue').create());
+jest.mock('../../funcs', () => ({ parse_claims: jest.fn() }));
 
 const log = require('../../logger');
+const funcs = require('../../funcs');
 const { report_queue } = require('../../services/queue/report_queue');
 const ReportQueueService = require('../../services/ReportQueueService');
+
+const ADMIN = { username: 'root', scopes: [{ scope: 'admin', venue_group_id: '' }, { scope: 'basic', venue_group_id: '' }] };
 
 describe('_describe', () => {
   const describe_ = ReportQueueService._describe;
@@ -84,6 +88,61 @@ describe('list_jobs', () => {
 });
 
 describe('kill_job', () => {
+  beforeEach(() => {
+    funcs.parse_claims.mockReturnValue(ADMIN);
+  });
+
+  function waitingJob(data) {
+    return {
+      data,
+      getState: jest.fn().mockResolvedValue('waiting'),
+      moveToFailed: jest.fn(),
+      remove: jest.fn().mockResolvedValue(undefined)
+    };
+  }
+
+  test('checks the caller from the authorization header', async () => {
+    report_queue.getJob.mockResolvedValue(waitingJob({ user_name: 'alice' }));
+    await ReportQueueService.kill_job({ job_id: 'w', authorization_header: 'Bearer t' });
+    expect(funcs.parse_claims).toHaveBeenCalledWith('Bearer t');
+  });
+
+  test("lets an admin kill another user's job", async () => {
+    const job = waitingJob({ user_name: 'alice' });
+    report_queue.getJob.mockResolvedValue(job);
+    const res = await ReportQueueService.kill_job({ job_id: 'w' });
+    expect(res.code).toBe(200);
+    expect(job.remove).toHaveBeenCalled();
+  });
+
+  test('lets the owner kill their own job', async () => {
+    funcs.parse_claims.mockReturnValue({ username: 'alice', scopes: [{ scope: 'basic' }] });
+    const job = waitingJob({ user_name: 'alice' });
+    report_queue.getJob.mockResolvedValue(job);
+    const res = await ReportQueueService.kill_job({ job_id: 'w' });
+    expect(res.code).toBe(200);
+    expect(job.remove).toHaveBeenCalled();
+  });
+
+  test("returns 403 when a non-admin kills another user's job", async () => {
+    funcs.parse_claims.mockReturnValue({ username: 'bob', scopes: [{ scope: 'basic' }] });
+    const job = waitingJob({ user_name: 'alice' });
+    report_queue.getJob.mockResolvedValue(job);
+    const res = await ReportQueueService.kill_job({ job_id: 'w' });
+    expect(res.code).toBe(403);
+    expect(res.payload.message).toBe('Only admins or the user who requested the report can abort it');
+    expect(job.remove).not.toHaveBeenCalled();
+  });
+
+  test('returns 403 to a non-admin when the job has no recorded user', async () => {
+    funcs.parse_claims.mockReturnValue({ scopes: ['basic'] });
+    const job = waitingJob({ user_name: '' });
+    report_queue.getJob.mockResolvedValue(job);
+    const res = await ReportQueueService.kill_job({ job_id: 'w' });
+    expect(res.code).toBe(403);
+    expect(job.remove).not.toHaveBeenCalled();
+  });
+
   test('returns 404 when the job does not exist', async () => {
     report_queue.getJob.mockResolvedValue(null);
     const res = await ReportQueueService.kill_job({ job_id: 'x' });

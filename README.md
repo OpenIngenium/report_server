@@ -120,12 +120,12 @@ The API contract, request/response schemas, and full parameter lists live in [`s
 | `GET /api/v1/executions` | Download an Excel export of executions matching a filter |
 | `POST /api/v1/search_report` | Download an Excel export of search results |
 | `GET /api/v1/report_queue` | List jobs currently waiting or running in the shared report queue |
-| `DELETE /api/v1/report_queue/{job_id}` | Abort a waiting or running job |
+| `DELETE /api/v1/report_queue/{job_id}` | Abort a waiting or running job (admins, or the user who submitted the job) |
 | `GET /api/v1/health` | Service health check (no auth required) |
 
 Report-generation endpoints (`pdf_*`, `difference_report`) respond `202 Accepted` with a `report_id` immediately; the actual PDF/diff is generated on the queue and delivered by email rather than returned in the HTTP response.
 
-Endpoints other than `/health` require an `Authorization: Bearer <JWT>` header. The token is verified with `jsonwebtoken` (RS256) against the public key configured via `PUBLIC_PEM`, and per-endpoint scopes are enforced according to each operation's `security` block in the OpenAPI contract:
+Endpoints other than `/health` require an `Authorization: Bearer <JWT>` header. The token is verified with `jsonwebtoken` (RS256) against the public key configured via `PUBLIC_PEM`, and per-endpoint scopes are enforced according to each operation's `security` block in the OpenAPI contract (an operation without one uses the top-level `security`; an operation with no security anywhere is denied). Aborting a queued job is limited to admins and the user who submitted it:
 
 ```bash
 curl -H "Authorization: Bearer $TOKEN" \
@@ -178,10 +178,10 @@ The service listens on a fixed port, `URL_PORT` (`3003`), and mounts the API und
     ├── api/openapi.yaml     # OpenAPI 3.0 contract (source of truth for the API)
     ├── controllers/         # Thin HTTP layer generated from the OpenAPI contract
     ├── services/            # Business logic (PDF, diff, Excel export, queue, email, fileserver client, PDF retention cleanup)
-    ├── utils/                # OpenAPI request router, error messages
+    ├── utils/                # JWT/scope auth middleware, OpenAPI request router, error messages
     ├── tests/unit/           # Jest unit tests
     ├── config.js             # Environment-driven configuration
-    ├── expressServer.js      # Express app wiring, auth, validation, routing
+    ├── expressServer.js      # Express app wiring, validation, routing
     └── index.js              # Process entry point
 ```
 

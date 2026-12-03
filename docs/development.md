@@ -79,7 +79,7 @@ Since most endpoints need Redis plus three external HTTP services and SMTP, usef
 ## Debugging tips (from the code itself)
 
 - `BROWSER_DEBUG=true` streams Chromium's own logging to the worker process's stdout (`dumpio` option in `proc_export.to_pdf`).
-- `LOG_LEVEL=trace` surfaces the most verbose winston output, including scope-intersection details in `addJWTHandler`.
+- `LOG_LEVEL=trace` surfaces the most verbose winston output, including scope-intersection details in `addJWTHandler` (`server/utils/jwtAuth.js`).
 - PDF rendering happens in a separate, sandboxed BullMQ worker process (see [Architecture](./architecture.md#key-architectural-decision-sandboxed-bullmq-workers)) — a crash there won't necessarily show up in the same terminal/log stream as the main Express process depending on how you're running the service; check `NUM_WORKERS` and how many worker processes actually spawned.
 - The queue is wiped on every process restart (`reset_queue()` in `report_queue.js`) — if you're debugging a stuck job, restarting the server will discard it rather than resume it.
 

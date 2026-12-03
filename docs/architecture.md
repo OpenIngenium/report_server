@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | **Express App** | HTTP server, middleware pipeline, CORS, static Swagger UI | `server/expressServer.js` |
 | **OpenAPI Validator** | Validates every request against `openapi.yaml`; attaches `request.openapi.schema` (route metadata incl. security scopes) | `express-openapi-validator` (installed in `expressServer.js`) |
-| **JWT Auth Middleware** | Reads required scopes off the matched route, verifies the bearer JWT (RS256), enforces scope intersection | `addJWTHandler` in `server/expressServer.js` |
+| **JWT Auth Middleware** | Reads required scopes off the matched route (or the top-level default; deny if none), verifies the bearer JWT (RS256), enforces scope intersection | `addJWTHandler` in `server/utils/jwtAuth.js` |
 | **OpenAPI Router** | Dynamically resolves `x-openapi-router-controller` / `x-openapi-router-service` / `operationId` to a live controller method call | `server/utils/openapiRouter.js` |
 | **Controllers** | Extract request params, delegate to the matching Service method, translate the `{code, payload}` envelope into an HTTP response | `server/controllers/*.js` |
 | **Services** | All business logic; each exposes one static method per `operationId` | `server/services/*.js` |
@@ -87,7 +87,7 @@ flowchart TD
 There is no per-endpoint route registration in Express. Instead:
 
 1. `ExpressServer.setupMiddleware()` (`server/expressServer.js`) installs `OpenApiValidator` against `server/api/openapi.yaml`. Any request matching a path in the contract gets `request.openapi = { schema, pathParams, ... }` attached; requests validated invalid against schema are rejected by the validator before reaching application code.
-2. `addJWTHandler` reads `request.openapi.schema.security`, looks for a `bearerAuth` entry, and treats its scope list as `required_scopes`. If empty, it calls `next()` with **no token check at all**. Otherwise it verifies the bearer JWT and checks scope intersection.
+2. `addJWTHandler` (`server/utils/jwtAuth.js`) reads `request.openapi.schema.security` (falling back to the top-level `security`), looks for a `bearerAuth` entry, and treats its scope list as `required_scopes`. No entry anywhere → `401`. An empty list → `next()` with **no token check at all**. Otherwise it verifies the bearer JWT and checks scope intersection.
 3. `openapiRouter()` (`server/utils/openapiRouter.js`) reads `x-openapi-router-controller`, `x-openapi-router-service`, and `operationId` off the same schema object, looks up the controller class and service module by name in the `controllers`/`services` index exports, instantiates `new controllers[controllerName](services[serviceName])`, and calls `apiController[operationId](request, response, next)`.
 4. The controller method (generated pattern, one per resource) calls `Controller.handleRequest(request, response, this.service.<operationId>)`, which extracts path/query/body params per the OpenAPI parameter list (`Controller.collectRequestParams`), adds `authorization_header`, invokes the service method, and converts its `{code, payload}` return value into either `response.json(...)`, a raw `response.end(...)`, or — for the `_excel_buffer` payload shape — a binary `.xlsx` attachment (`Controller.sendResponse`).
 

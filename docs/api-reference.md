@@ -16,7 +16,7 @@ The authoritative contract is `server/api/openapi.yaml`, served interactively at
 | `GET /executions` | `get_executions` | `ExecutionController` → `ExecutionService.get_executions` | `basic` | `200` binary `.xlsx` |
 | `POST /search_report` | `get_search_report` | `SearchController` → `SearchService.get_search_report` | `basic` | `200` binary `.xlsx` |
 | `GET /report_queue` | `list_jobs` | `ReportQueueController` → `ReportQueueService.list_jobs` | `basic` | `200` `{ jobs: [...] }` |
-| `DELETE /report_queue/{job_id}` | `kill_job` | `ReportQueueController` → `ReportQueueService.kill_job` | `basic` | `200` `{ id, prior_state, message }` |
+| `DELETE /report_queue/{job_id}` | `kill_job` | `ReportQueueController` → `ReportQueueService.kill_job` | `basic`, then admin or the job's owner (checked in the service) | `200` `{ id, prior_state, message }` |
 | `GET /health` | `health_get` | `HealthController` → `HealthService.health_get` | **none** (`bearerAuth: []`) | `200` `{ status: 'OK' }` |
 
 Every operation also documents a `default` response of `#/components/schemas/ErrorResponse` (`{ message: string, details: string[] }`) — this is what `Controller.sendError`/the global Express error handler actually produce.
@@ -87,6 +87,8 @@ Download an Excel export of search results. **Synchronous.**
 { "queryBuilderParams": { /* Elasticsearch-style query builder object, required */ }, "index": "all|procedure_element|element", "format": "EXCEL" }
 ```
 
+`queryBuilderParams` and `index` are required; `index` must be one of `all`, `procedure_element` or `element` (the same values Search Server accepts), otherwise the validator answers `400`.
+
 Implementation (`SearchService.get_search_report`): note this method's signature destructures its single argument as `request` — but because it's invoked via `Controller.handleRequest(request, response, this.service.get_search_report)`, the value it receives is actually the **params object** built by `Controller.collectRequestParams` (i.e. `{ body: {...}, authorization_header }`), not the raw Express request. It paginates through the Search API (`POST search`, `limit: 10` per page) until `offset >= total`, builds a `SearchReportTable` worksheet via `server/services/search_report/excel_export.js`, and returns the same `_excel_buffer`/`fileName: 'search_report.xlsx'` shape.
 
 ```bash
@@ -108,9 +110,9 @@ Response shape:
 
 ## `DELETE /report_queue/{job_id}`
 
-Abort a waiting or active job.
+Abort a waiting or active job. Allowed for callers with the `admin` scope and for the user who submitted the job.
 
-Implementation (`ReportQueueService.kill_job`): `404` if the job doesn't exist. If the job is currently `active`, best-effort `job.moveToFailed(new Error('Killed by user'), job.token || '0', false)` (so the worker's own success path — and its completion email — never runs), then `job.remove()` regardless of whether `moveToFailed` succeeded. Both worker files check `funcs.was_aborted(job)` in their `catch` block and suppress the error-notification email when a kill is detected. Response `message` differs based on `prior_state` (`'active'` vs. everything else).
+Implementation (`ReportQueueService.kill_job`): `404` if the job doesn't exist. `403` unless the caller has `admin` or the caller's `username` equals the job's `user_name` (both non-empty). If the job is currently `active`, best-effort `job.moveToFailed(new Error('Killed by user'), job.token || '0', false)` (so the worker's own success path — and its completion email — never runs), then `job.remove()` regardless of whether `moveToFailed` succeeded. Both worker files check `funcs.was_aborted(job)` in their `catch` block and suppress the error-notification email when a kill is detected. Response `message` differs based on `prior_state` (`'active'` vs. everything else).
 
 ```bash
 curl -X DELETE -H "Authorization: Bearer $TOKEN" "http://localhost:3003/api/v1/report_queue/<job_id>"
@@ -118,7 +120,7 @@ curl -X DELETE -H "Authorization: Bearer $TOKEN" "http://localhost:3003/api/v1/r
 
 ## `GET /health`
 
-Liveness check. **No authentication required** — its `security` block in `openapi.yaml` is `bearerAuth: []` (an empty scope list), and `addJWTHandler` short-circuits with `next()` whenever `required_scopes.length === 0`, before ever inspecting the `Authorization` header.
+Liveness check. **No authentication required** — its `security` block in `openapi.yaml` is `bearerAuth: []` (an empty scope list), and `addJWTHandler` (`server/utils/jwtAuth.js`) short-circuits with `next()` whenever the required scope list is empty, before ever inspecting the `Authorization` header.
 
 ```bash
 curl "http://localhost:3003/api/v1/health"

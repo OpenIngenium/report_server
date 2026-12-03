@@ -22,13 +22,17 @@ function parse_token(key) {
   return token;
 }
 
-module.exports.parse_username = function parse_username(authorization_header) {
-  let username = '';
-  if (authorization_header) {
-    let decoded = jwt.verify(parse_token(authorization_header), config.public_pem, { algorithms: ['RS256'] });
-    username = decoded['username']
+function parse_claims(authorization_header) {
+  if (!authorization_header) {
+    return {};
   }
-  return username;
+  return jwt.verify(parse_token(authorization_header), config.public_pem, { algorithms: ['RS256'] });
+}
+
+module.exports.parse_claims = parse_claims;
+
+module.exports.parse_username = function parse_username(authorization_header) {
+  return authorization_header ? parse_claims(authorization_header)['username'] : '';
 }
 
 module.exports.send_email = async function send_email(to_username, subject, html_body) {

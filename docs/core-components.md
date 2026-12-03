@@ -6,18 +6,18 @@ Each section below covers one subsystem: purpose, key files, public interface, i
 
 ## Express & Routing Layer
 
-**Files:** `server/index.js`, `server/expressServer.js`, `server/utils/openapiRouter.js`
+**Files:** `server/index.js`, `server/expressServer.js`, `server/utils/jwtAuth.js`, `server/utils/openapiRouter.js`
 
 `server/index.js` is intentionally tiny: it builds `ExpressServer(config.URL_PORT, config.OPENAPI_YAML)`, calls `.launch()`, and then logs whether generated-PDF cleanup is enabled (`config.PDF_CLEANUP_ENABLED`) and, if so, its retention window (`config.PDF_RETENTION_DAYS`) — a startup-visibility log only; it does not itself trigger a cleanup pass (see [PDF Retention Cleanup](#pdf-retention-cleanup) below). `ExpressServer` (`server/expressServer.js`) does everything else:
 
-- `setupMiddleware()` (called from the constructor) installs, in order: `cors()` (no origin restriction — see [Security](./security.md)), `body-parser`/`express.json`/`express.urlencoded`, `cookie-parser`, a static `/spec` route serving `server/api/`, a `/hello` smoke-test route, `swagger-ui-express` at `/api-docs`, stub `/login-redirect` and `/oauth2-redirect.html` routes (echo query params — used by Swagger UI's OAuth2 flow, not by this service's own auth), a middleware that force-copies `req.headers` onto the request as an *own* enumerable property (documented in-line as a Node ≥19 compatibility fix for `express-openapi-validator`'s `Object.assign` shallow copy), `OpenApiValidator.install(app)`, `addJWTHandler`, and finally `openapiRouter()`.
-- `addJWTHandler(req, res, next)` — see [Security](./security.md) for the full authorization walkthrough.
+- `setupMiddleware()` (called from the constructor) installs, in order: `cors()` (no origin restriction — see [Security](./security.md)), `body-parser`/`express.json`/`express.urlencoded`, `cookie-parser`, a static `/spec` route serving `server/api/`, `swagger-ui-express` at `/api-docs`, a middleware that force-copies `req.headers` onto the request as an *own* enumerable property (documented in-line as a Node ≥19 compatibility fix for `express-openapi-validator`'s `Object.assign` shallow copy), `OpenApiValidator.install(app)`, `addJWTHandler(this.schema)`, and finally `openapiRouter()`. There are no other routes: the former `/`, `/hello`, `/login-redirect` and `/oauth2-redirect.html` test routes were removed.
+- `addJWTHandler(apiSpec)` (`server/utils/jwtAuth.js`) builds the auth middleware from the loaded contract — see [Security](./security.md) for the full authorization walkthrough.
 - `addErrorHandler()` is **not** called in the constructor; it's called from `launch()`, right before `app.listen(...)`. It adds a catch-all 404 for unmatched paths and a generic Express error-handling middleware that maps common status codes to friendly text via `getHttpErrorMessage` (`server/utils/errorMessages.js`) and logs at `error` level.
 - `launch()`/`close()` wrap `app.listen`/`server.close` in promises for `index.js` to await.
 
 `server/utils/openapiRouter.js` exports a single middleware factory. For any request that has an `openapi.schema` (i.e., matched a path in `openapi.yaml`), it reads three OpenAPI extension fields off the schema — `x-openapi-router-controller`, `x-openapi-router-service`, `operationId` — looks up the controller class in `require('../controllers')` and the service module in `require('../services')` **by string key**, instantiates `new Controller(Service)`, and invokes `controller[operationId](request, response, next)`. If the controller name doesn't resolve, or the operation throws, it builds an error object and calls `next(JSON.stringify({ code, error }))`, which Express treats as an error and forwards to the error-handling middleware installed by `addErrorHandler()`.
 
-Requests that don't match any path in `openapi.yaml` fall through this middleware untouched (`next()` with no argument) and hit the `/` "Hello World" route or, ultimately, the 404 handler.
+Requests that don't match any path in `openapi.yaml` fall through `addJWTHandler` and this middleware untouched (`next()` with no argument) and end at the 404 handler.
 
 ## Controllers
 
@@ -158,13 +158,16 @@ Four pure functions — `diff_started`, `diff_error`, `pdf_started`, `pdf_error`
 
 ## Auth Middleware
 
-See [Security](./security.md) for the full JWT/scopes walkthrough — implemented entirely in `addJWTHandler` inside `server/expressServer.js`.
+**File:** `server/utils/jwtAuth.js`
+
+See [Security](./security.md) for the full JWT/scopes walkthrough. The module exports `addJWTHandler(apiSpec)` (the middleware) and `scope_names(claims)` (scope names from decoded claims, accepting `{ scope }` objects or plain strings), which `ReportQueueService.kill_job` reuses for its admin-or-owner check.
 
 ## Shared Utilities (`funcs.js`)
 
 **File:** `server/funcs.js`
 
-- `parse_username(authorization_header)` — splits the header on whitespace, `jwt.verify`s the token (RS256, `config.public_pem`), returns the `username` claim.
+- `parse_claims(authorization_header)` — splits the header on whitespace, `jwt.verify`s the token (RS256, `config.public_pem`), returns the decoded claims (`{}` when there is no header).
+- `parse_username(authorization_header)` — the `username` claim from `parse_claims` (`''` when there is no header).
 - `send_email(to_username, subject, html_body)` — sends via a module-level `nodemailer` transport configured from `SMTP_HOST`/`SMTP_HOST_PORT` (`tls.rejectUnauthorized: false`), addressed to `${to_username}@${config.EMAIL_DOMAIN}` (`EMAIL_DOMAIN` defaults to `SMTP_HOST` with a leading `smtp.` stripped). Logs the nodemailer result/errors but does not rethrow on failure inside itself (callers wrap it in their own `try`/`catch` where they need to react).
 - `was_aborted(job)` — heuristic used by both workers: a BullMQ job's state is `'failed'` or `'unknown'` after `ReportQueueService.kill_job` has run `moveToFailed` + `remove` on it; if `job.getState()` throws, treats that as "aborted" too (the job is presumed gone). Documented in-line with the exact reasoning.
 - `transform_axios_error(err)` — normalizes an axios error (typically from a Core/Search API call) into `{ message, details, error_type, error_source, http_code_at_source }`, preferring the upstream response body's own `message`/`details`/`error_type`/`error_source`/`http_code_at_source` fields when present.

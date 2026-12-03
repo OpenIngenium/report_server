@@ -32,6 +32,20 @@ describe('parse_username', () => {
   });
 });
 
+describe('parse_claims', () => {
+  test('returns an empty object when no header is provided', () => {
+    expect(funcs.parse_claims('')).toEqual({});
+    expect(jwt.verify).not.toHaveBeenCalled();
+  });
+
+  test('returns the verified token claims', () => {
+    const claims = { username: 'bob', scopes: [{ scope: 'basic' }] };
+    jwt.verify.mockReturnValue(claims);
+    expect(funcs.parse_claims('Bearer abc.def')).toBe(claims);
+    expect(jwt.verify).toHaveBeenCalledWith('abc.def', expect.anything(), { algorithms: ['RS256'] });
+  });
+});
+
 describe('send_email', () => {
   test('logs info on successful send', async () => {
     nodemailer.__sendMail.mockResolvedValue({ messageId: '1' });

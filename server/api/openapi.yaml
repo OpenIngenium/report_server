@@ -455,6 +455,7 @@ paths:
       - bearerAuth:
         - basic
       summary: Abort a job (waiting or currently executing) in the shared report queue
+      description: Allowed for admins and for the user who submitted the job; any other caller gets 403.
       tags:
       - ReportQueue
       x-openapi-router-controller: ReportQueueController
@@ -621,9 +622,17 @@ components:
       type: object
       required:
         - queryBuilderParams
+        - index
       properties:
         queryBuilderParams:
           type: object
+        index:
+          type: string
+          description: Index to search. 'all' searches both procedure_element and element.
+          enum:
+            - all
+            - procedure_element
+            - element
   securitySchemes:
     bearerAuth:
       bearerFormat: JWT

@@ -6,7 +6,7 @@ Every item below is drawn directly from in-repository comments, tests, or config
 
 ## "Every scoped request returns 401 Invalid JWT token"
 
-`PUBLIC_PEM` defaults to `''`. `jsonwebtoken.verify` cannot validate an RS256 signature against an empty key, so it throws for any real token, and `addJWTHandler` (`server/expressServer.js`) turns that into `401`. **Fix:** set `PUBLIC_PEM` to the PEM-encoded RSA public key matching whatever service issues your JWTs. `/health` is unaffected (no auth required) — use it to confirm the server itself is up before debugging auth. See [Security](./security.md) and [Configuration](./configuration.md#authentication).
+`PUBLIC_PEM` defaults to `''`. `jsonwebtoken.verify` cannot validate an RS256 signature against an empty key, so it throws for any real token, and `addJWTHandler` (`server/utils/jwtAuth.js`) turns that into `401`. **Fix:** set `PUBLIC_PEM` to the PEM-encoded RSA public key matching whatever service issues your JWTs. `/health` is unaffected (no auth required) — use it to confirm the server itself is up before debugging auth. See [Security](./security.md) and [Configuration](./configuration.md#authentication).
 
 ## "Request should have required property 'headers'" from `express-openapi-validator`
 

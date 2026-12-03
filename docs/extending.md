@@ -10,7 +10,7 @@ This codebase was originally produced by the [OpenAPI Generator](https://openapi
    - `operationId` — the method name that will exist on both the controller and the service.
    - `x-openapi-router-controller` — the controller class name (existing or new) that `openapiRouter.js` will look up in `server/controllers/index.js`.
    - `x-openapi-router-service` — the service class/module name it will look up in `server/services/index.js`.
-   - `security` — a `bearerAuth` entry with the scope(s) required (or `bearerAuth: []` to skip auth entirely, as `/health` does — see [Security](./security.md)).
+   - `security` — a `bearerAuth` entry with the scope(s) required (or `bearerAuth: []` to skip auth entirely, as `/health` does — see [Security](./security.md)). An operation without its own `security` inherits the top-level `security` (`basic`); if neither exists, the operation is denied with `401`.
    - Parameters/request body/responses, using `$ref`s into `components/schemas` where practical (see `ErrorResponse`, `HealthStatus`, `SearchInput` for existing examples).
 2. **Add or extend a controller.** If reusing an existing resource, add a method to that controller following the existing pattern exactly:
    ```js
